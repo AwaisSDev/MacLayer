@@ -2485,6 +2485,75 @@ static void pin(NSView *v, NSView *to, double by) {
 - (void)again { say(@"panel %d x %d at %d", (int)back.frame.size.width, (int)back.frame.size.height, (int)back.frame.origin.x); }
 @end
 
+extern char *getenv(const char *);
+// Quick Look: a view and the panel show what the program's items are; and a view of which only the height is said, in one that moves
+@protocol QLPreviewItem
+@property (readonly) NSURL *previewItemURL;
+@end
+@interface QLPreviewView : NSView
+@property (strong) id previewItem;
+- (void)refreshPreviewItem;
+@end
+@interface QLPreviewPanel : NSWindow
++ (QLPreviewPanel *)sharedPreviewPanel;
++ (BOOL)sharedPreviewPanelExists;
+@property (assign) id dataSource;
+@property (readonly) id currentPreviewItem, currentController;
+@property NSInteger currentPreviewItemIndex;
+- (void)reloadData;
+@end
+@interface Previewed : NSObject <QLPreviewItem> @property (strong) NSURL *previewItemURL; @property (strong) NSString *previewItemTitle; @end
+@implementation Previewed @end
+
+@interface Previews : NSObject <NSApplicationDelegate> @end
+@implementation Previews { NSArray *items; NSView *outer, *loose; NSLayoutConstraint *down; }
+- (void)start {
+    NSString *place = [NSString stringWithUTF8String:getenv("PREVIEWS")];
+    NSMutableArray *all = [NSMutableArray array];
+    for (NSString *name in @[@"blue.png", @"words.txt", @"what.unknown"]) {
+        Previewed *p = [Previewed new];
+        p.previewItemURL = [NSURL fileURLWithPath:[place stringByAppendingPathComponent:name]];
+        p.previewItemTitle = [@"The " stringByAppendingString:name];
+        [all addObject:p];
+    }
+    items = all;
+    for (int i = 0; i < 2; i++) {
+        QLPreviewView *q = [[QLPreviewView alloc] initWithFrame:NSMakeRect(10 + 190 * i, 190, 180, 100)];
+        [root addSubview:q];
+        q.previewItem = items[i];
+    }
+    outer = [[NSView alloc] initWithFrame:NSMakeRect(0, 0, 100, 100)];
+    loose = [[NSView alloc] initWithFrame:NSMakeRect(0, 0, 10, 10)];
+    [root addSubview:outer];
+    [outer addSubview:loose];
+    outer.translatesAutoresizingMaskIntoConstraints = loose.translatesAutoresizingMaskIntoConstraints = NO;
+    down = [outer.topAnchor constraintEqualToAnchor:root.topAnchor constant:0];
+    down.active = YES;
+    [outer.leadingAnchor constraintEqualToAnchor:root.leadingAnchor constant:0].active = YES;
+    [outer.widthAnchor constraintEqualToConstant:50].active = YES;
+    [outer.heightAnchor constraintEqualToConstant:50].active = YES;
+    [loose.heightAnchor constraintEqualToConstant:50].active = YES;
+    [self performSelector:@selector(move) withObject:nil afterDelay:0.2];
+    [self performSelector:@selector(panel) withObject:nil afterDelay:0.5];
+}
+- (void)move { down.constant = 56; }
+- (void)panel {
+    say(@"loose at %d, %d high", (int)loose.frame.origin.y, (int)loose.frame.size.height);
+    say(@"exists %d", [QLPreviewPanel sharedPreviewPanelExists]);
+    QLPreviewPanel *p = [QLPreviewPanel sharedPreviewPanel];
+    [p makeKeyAndOrderFront:nil];
+    say(@"exists %d, controlled by us %d, %@", [QLPreviewPanel sharedPreviewPanelExists], p.currentController == self, p.title);
+    p.currentPreviewItemIndex = 2;
+    say(@"%@ %d", p.title, p.currentPreviewItem == items[2]);
+    [p close];
+}
+- (BOOL)acceptsPreviewPanelControl:(QLPreviewPanel *)p { return YES; }
+- (void)beginPreviewPanelControl:(QLPreviewPanel *)p { say(@"begins"); p.dataSource = self; }
+- (void)endPreviewPanelControl:(QLPreviewPanel *)p { say(@"ends"); }
+- (NSInteger)numberOfPreviewItemsInPreviewPanel:(QLPreviewPanel *)p { return items.count; }
+- (id)previewPanel:(QLPreviewPanel *)p previewItemAtIndex:(NSInteger)i { return items[i]; }
+@end
+
 int main(int argc, const char **argv) {
     NSApplication *app = [NSApplication sharedApplication];
     char name[32] = {0};

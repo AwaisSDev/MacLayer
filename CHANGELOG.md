@@ -2,8 +2,8 @@
 
 ## 1.1 (in progress)
 
-- Raycast 1.50, the official and unmodified app, opens: the launcher, its search with fuzzy matching, its commands and their views
-  (Clipboard History), its panel of actions (Command+K), its hot key (Option+Space), Return, Escape and the arrow keys.
+- Raycast 1.50, the official and unmodified app, opens: the launcher, its search with fuzzy matching, its commands and their views,
+  Clipboard History with what was copied, its panel of actions (Command+K), its hot key (Option+Space), Return, Escape and the arrow keys.
 - Handlers of programs that were started (`terminationHandler`, `readabilityHandler`) and timers of other queues run on threads of their
   own, as on a Mac. The main thread may wait for them.
 - Text transforms in ICU's language (`Any-Latin; Latin-ASCII; Lower`), with Cyrillic, Greek, Kana, Hangul, Hebrew and Arabic letters.
@@ -13,6 +13,8 @@
 - Labels show text with fonts, colours and pictures of its own; attachment cells of a program's own place and draw themselves.
 - A view controller's `preferredContentSize` decides the size of a view that nothing else does, and the controller above is told.
 - `NSVisualEffectView` has its material's colour, in the shape of its mask. What lies behind it is not blurred.
+- Quick Look: `QLPreviewView` and `QLPreviewPanel` show pictures, PDF files and texts, and the icon, name and size of other files.
+- Auto Layout: a view of which nothing says where it is keeps its place in the view around it, not in the window.
 - `NSURLCache` keeps what programs put there, `NSBackgroundActivityScheduler` keeps to its interval, numbers round as
   `NSDecimalNumberHandler` says.
 - What IOKit says about the computer itself, databases that use a write-ahead log, pictures with cap insets, pictures in layers of

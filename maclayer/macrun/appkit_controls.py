@@ -23,7 +23,7 @@ APPKIT_MODULES.add("appkit_controls")
 for _n, _s in (("NSShadow", "NSObject"), ("NSAppleEventManager", "NSObject"),
                ("NSAppleEventDescriptor", "NSObject"), ("NSTitlebarAccessoryViewController", "NSViewController"),
                ("NSSegmentedCell", "NSActionCell"), ("NSSliderCell", "NSActionCell"),
-               ("NSBackgroundActivityScheduler", "NSObject"), ("QLPreviewPanel", "NSPanel"),
+               ("NSBackgroundActivityScheduler", "NSObject"),
                ("NSSearchFieldCell", "NSTextFieldCell"), ("NSSecureTextFieldCell", "NSTextFieldCell")):
     host_class(_n, _s)
 
@@ -440,21 +440,6 @@ def _bas_invalidate(R, obj, sel):
 @_new("NSBackgroundActivityScheduler", "shouldDefer")
 def _bas_defer(R, obj, sel):
     R.ret(0)
-
-
-# ======================================================================= Quick Look's panel
-
-@_cls_new("QLPreviewPanel", "sharedPreviewPanelExists")
-def _ql_exists(R, cls, sel):
-    R.ret(0)
-
-
-@_cls_new("QLPreviewPanel", "sharedPreviewPanel")
-def _ql_panel(R, cls, sel):
-    if "ql-panel" not in R.data_cells:
-        R.data_cells["ql-panel"] = R.alloc(R.by_addr[cls])
-    R.ret(R.data_cells["ql-panel"])
-
 
 
 # ======================================================================= NSSegmentedControl from nibs

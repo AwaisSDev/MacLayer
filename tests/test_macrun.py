@@ -844,11 +844,11 @@ def test_system_services(tmp_path):
 
 # ---------------------------------------------------------------------------- GUI behaviour
 
-def gui_test(name: str, script: str, shot=None, cwd=None) -> list:
+def gui_test(name: str, script: str, shot=None, cwd=None, env=None) -> list:
     """Run one of guitest's windows with a GUI script; the lines the program printed."""
     if shot is not None:
         script += f";shot:{shot}"
-    r = run_mac(DATA / "gui" / "guitest", name, env={"MACLAYER_GUI": "image", "MACLAYER_GUI_SCRIPT": script + ";quit"}, cwd=cwd)
+    r = run_mac(DATA / "gui" / "guitest", name, env={"MACLAYER_GUI": "image", "MACLAYER_GUI_SCRIPT": script + ";quit", **(env or {})}, cwd=cwd)
     assert r.returncode == 0, r.stderr.decode()
     return r.stdout.decode().splitlines()
 
@@ -1116,6 +1116,27 @@ def test_gui_launcher_panels(tmp_path):
     for x, y, want in ((50, 40, "blue"), (240, 190, "light"), (110, 280, "light"), (91, 289, "red"), (388, 92, "red"), (60, 200, "red")):
         r, g, b = img.getpixel((x, top + y))
         assert {"blue": b > 200 and r < 60, "red": r > 200 and b < 60, "light": min(r, g, b) > 235}[want], (x, y, want, (r, g, b))
+
+
+@pytest.mark.skipif(not HAVE_PIL, reason="needs Pillow")
+def test_gui_quick_look(tmp_path):
+    """QLPreviewView shows a picture and a text, QLPreviewPanel asks who controls it and what its items are; a view of which nothing
+    says where it is stays where it was in the view around it."""
+    from PIL import Image
+
+    Image.new("RGB", (400, 400), (0, 0, 255)).save(tmp_path / "blue.png")
+    (tmp_path / "words.txt").write_text("M" * 400)
+    (tmp_path / "what.unknown").write_bytes(b"\0\1\2")
+    shot = tmp_path / "shot.png"
+    lines = gui_test("previews", "wait:1500", shot, env={"PREVIEWS": guest_path_str(tmp_path)})
+    assert lines == ["loose at 0, 50 high", "exists 0", "begins", "exists 1, controlled by us 1, The blue.png", "The what.unknown 1", "ends"]
+    img = Image.open(shot).convert("RGB")
+    top = img.height - 300
+    r, _g, b = img.getpixel((100, top + 60))               # the picture, as large as fits
+    assert b > 200 and r < 60
+    assert min(img.getpixel((20, top + 60))) > 200
+    dark = sum(max(img.getpixel((x, y))) < 120 for x in range(200, 380) for y in range(top + 10, top + 110))
+    assert dark > 200                                      # the text
 
 
 @pytest.mark.skipif(not HAVE_PIL, reason="needs Pillow")

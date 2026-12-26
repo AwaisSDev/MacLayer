@@ -959,7 +959,10 @@ def _solve(R: Runtime, w, again: bool = False, fit: bool = False, near: bool = F
                 solver.addConstraint((dim == size) | _strength(kiwi, PREFERRED_PRIORITY))
         # stay near the current frame when underdetermined; what a stack holds is as small as the constraints in it allow
         around = view(R, v.superview).stack if v.subviews and v.obj in constrained and in_stack(R, v) else None
-        for e in (vv.left == x, vv.top == y):
+        # (where it is in the view around it, which may move)
+        parent, (px, py, _pw, ph) = var[v.superview], abs_frame[v.superview]
+        for e in (vv.left - parent.left == x - px, vv.top - parent.top == y - py if view(R, v.superview).flipped else
+                  parent.top + parent.height - vv.top - vv.height == py + ph - y - fh):
             solver.addConstraint(e | STAY_NEAR)
         for dim, size, own, along in ((vv.width, fw, iw, 0), (vv.height, fh, ih, 1)):
             small = around is not None and own < 0 and around.vertical == bool(along)
