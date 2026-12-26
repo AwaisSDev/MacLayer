@@ -442,6 +442,11 @@ def _superclass(R, obj, sel):
     R.ret(c.addr if c else 0)
 
 
+# what CoreFoundation asks instead of isKindOfClass:, and Swift's own strings with it
+for _kind in ("NSString", "NSArray", "NSDictionary", "NSSet", "NSOrderedSet", "NSNumber", "NSValue", "NSData", "NSDate", "NSTimeZone"):
+    method("NSObject", f"is{_kind}__")(lambda R, obj, sel, kind=_kind: R.ret(int(R.is_kind(obj, kind))))
+
+
 @method("NSObject", "isKindOfClass:")
 def _is_kind(R, obj, sel):
     target = R.x(2)

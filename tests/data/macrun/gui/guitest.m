@@ -2170,11 +2170,16 @@ static int fields;
 @implementation BigButton
 - (NSSize)intrinsicContentSize { NSSize s = [(NSCell *)self.cell cellSize]; s.width += 20; return s; }
 @end
+@interface NSObject (Kinds)
+- (BOOL)isNSString__;
+- (BOOL)isNSArray__;
+@end
 @interface NSTableView (Highlight)
 @property NSInteger selectionHighlightStyle;
 @end
 @interface Habits : NSObject <NSApplicationDelegate> @end
-@implementation Habits
+@implementation Habits { int picks; }
+- (void)tableViewSelectionDidChange:(NSNotification *)n { picks++; }
 - (NSInteger)numberOfRowsInTableView:(NSTableView *)t { return 1; }
 - (NSView *)tableView:(NSTableView *)t viewForTableColumn:(NSTableColumn *)c row:(NSInteger)row { return [NSView new]; }
 - (void)start {
@@ -2253,6 +2258,11 @@ static int fields;
     [root addSubview:table];
     [table selectRowIndexes:[NSIndexSet indexSetWithIndex:0] byExtendingSelection:NO];
     say(@"selected %ld", table.selectedRow);
+    [table reloadData];             // the same row is another one now
+    [table selectRowIndexes:[NSIndexSet indexSetWithIndex:0] byExtendingSelection:NO];
+    say(@"reloaded %ld told %d kind %d", table.selectedRow, picks, [(id)@"x" isNSString__] && ![(id)@"x" isNSArray__]);
+    [table selectRowIndexes:[NSIndexSet indexSetWithIndex:0] byExtendingSelection:NO];
+    say(@"again %d", picks);
     // work that comes back until it is called off
     static int rounds;
     NSBackgroundActivityScheduler *work = [[objc_getClass("NSBackgroundActivityScheduler") alloc] initWithIdentifier:@"org.example.work"];
@@ -2317,6 +2327,50 @@ extern unsigned long long dispatch_time(unsigned long long, long long);
     dispatch_after(dispatch_time(0, 50000000LL), dispatch_get_global_queue(0, 0), ^{ dispatch_semaphore_signal(sem); });
     say(@"timer late %d", dispatch_semaphore_wait(sem, dispatch_time(0, 20000000000LL)) != 0);
 }
+@end
+
+// ---------------------------------------------------------------- windows that are gone when they are closed, and some that are not
+@interface NSWindow (Passing)
+@property BOOL releasedWhenClosed;
+- (void)close;
+@end
+@interface NSApplication (Passing)
+- (NSArray *)windows;
+@end
+@interface Passing : NSObject
+@property (weak) NSWindow *known;
+@property (weak) NSWindow *listed;
+@property (weak) NSWindow *kept;
+@property (strong) NSWindow *keeper;
+@property (strong) NSMutableArray *list;
+@end
+static NSWindow *passing(NSString *title) {
+    NSWindow *w = [[NSWindow alloc] initWithContentRect:NSMakeRect(0, 0, 200, 100) styleMask:15 backing:2 defer:NO];
+    w.title = title;
+    w.releasedWhenClosed = NO;
+    [w makeKeyAndOrderFront:nil];
+    return w;
+}
+@implementation Passing
+- (void)start { [self performSelector:@selector(open) withObject:nil afterDelay:0.01]; }
+- (void)open {
+    self.known = passing(@"known");
+    self.keeper = passing(@"kept");
+    self.kept = self.keeper;
+    self.list = [NSMutableArray arrayWithArray:@[passing(@"listed")]];
+    self.listed = self.list[0];
+    [self performSelector:@selector(shut) withObject:nil afterDelay:0.01];
+}
+- (void)shut {
+    int n = 0;
+    for (NSWindow *w in [[NSApplication sharedApplication] windows]) n += w != nil;       // (a list that is soon nobody's)
+    say(@"windows %d", n);
+    [self.known close];
+    [self.kept close];
+    [self.listed close];
+    [self performSelector:@selector(look) withObject:nil afterDelay:7];
+}
+- (void)look { say(@"known %d kept %d listed %d", self.known != nil, self.kept != nil, self.listed != nil); }
 @end
 
 int main(int argc, const char **argv) {

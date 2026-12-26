@@ -81,6 +81,7 @@ class ViewState:
 class WindowState:
     def __init__(self, obj: int, frame: Rect, style: int):
         self.obj = obj
+        self.is_window = True
         self.frame = frame                  # content rect, screen coordinates (bottom-left origin)
         self.style = style
         self.title = ""
@@ -632,6 +633,29 @@ def window_should_close(R: Runtime, obj: int) -> bool:
     return True
 
 
+def _forget_soon(R: Runtime, obj: int, w: WindowState, waits=(0.3, 1.0, 1.0, 4.0)) -> None:
+    """A closed window goes when the program has no reference to it. Objects stay in memory here, but the weak references to such a
+    window become nil: programs make a new one then, or go on without."""
+    from .dispatch import later
+
+    def look():
+        places, m = R.weak.get(obj), R.m
+        if not w.closed or w.visible or not places:
+            return
+        weak = {p for p in places if m.u64(p) == obj}
+        found, lists = R.garbage.holder(obj, weak)
+        if lists and not found:
+            R.garbage.ask()                                # (a list that nobody has any more is no reason to stay)
+        if found or lists or any(k[0] == "props" and k[1] != obj and obj in R.garbage._names([v])
+                                 for k, v in dict.items(R.state) if type(k) is tuple):
+            return _forget_soon(R, obj, w, waits[1:])      # (what is still under way may have it)
+        for p in weak:
+            m.put_u64(p, 0)
+        del R.weak[obj]
+    if waits and R.weak.get(obj) and ("from-nib", obj) not in R.state and not R.state.get(("window-controller", obj)):
+        later(R, waits[0], look)
+
+
 def close_window(R: Runtime, obj: int) -> None:
     w = window(R, obj)
     if w.closed:
@@ -647,6 +671,7 @@ def close_window(R: Runtime, obj: int) -> None:
     post_notification(R, "NSWindowWillCloseNotification", obj)
     gui(R).close_window(w)
     disappeared(R, gone)
+    _forget_soon(R, obj, w)
     st = app_state(R)
     if not any(not window(R, x).closed for x in st.windows):
         if _delegate_call(R, "applicationShouldTerminateAfterLastWindowClosed:", st.app) & 0xFF:

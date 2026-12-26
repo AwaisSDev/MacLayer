@@ -1076,7 +1076,7 @@ def test_gui_habits_of_large_programs(tmp_path):
     that asks its cell's size; a picture with cap insets; a picture in a layer of a view whose y goes down."""
     shot = tmp_path / "habits.png"
     assert gui_test("habits", "wait:1500", shot) == ["styled 2 times", "moved 1", "texts 0", "texts 1", "fields 1",
-                                                      "hint: type here type here", "plain 1", "big 1", "fits 1 1", "selected 0",
+                                                      "hint: type here type here", "plain 1", "big 1", "fits 1 1", "selected 0", "reloaded 0 told 2 kind 1", "again 2",
                                                       "org.example.work every 0.2 s: 3 times"]
     from PIL import Image
 
@@ -1093,6 +1093,11 @@ def test_gui_habits_of_large_programs(tmp_path):
 def test_gui_main_thread_waits():
     """The handlers of a task and of its output, and a timer of another queue: they come on other threads, while the main one waits."""
     assert gui_test("waiting", "wait:100") == ["late 0 got 6 status 0 on the main thread 0", "timer late 0"]
+
+
+def test_gui_closed_windows():
+    """A weak reference to a closed window becomes nil, unless something else still refers to it."""
+    assert gui_test("passing", "wait:9000") == ["windows 4", "known 0 kept 1 listed 1"]
 
 
 @pytest.mark.skipif(not HAVE_PIL, reason="needs Pillow")

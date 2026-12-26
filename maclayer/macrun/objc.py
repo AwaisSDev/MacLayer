@@ -658,6 +658,7 @@ class Runtime:
         self.swift_retain = 0             # set once libswiftCore is loaded
         self.garbage = garbage.Collector(self)
         self.held: set = set()            # Swift objects kept alive because maclayer has a reference
+        self.weak: Dict[int, set] = {}    # window -> the places of the weak references to it
         self.swift_counted: Dict[int, bool] = {}               # class address -> does it use Swift's counts
 
     # ------------------------------------------------------------------ Swift's reference counts
@@ -1589,10 +1590,18 @@ def _objc_storeStrong(L):
     L.m.put_u64(L.arg(0), L.arg(1))
 
 
+def _note_weak(R: Runtime, place: int, obj: int) -> None:
+    """Where the weak references to windows are: these do become nil, when a window is closed that nothing else refers to."""
+    if obj in R.weak or getattr(dict.get(R.state, obj), "is_window", False):
+        R.weak.setdefault(obj, set()).add(place)
+
+
 @libc("objc_storeWeak", "objc_initWeak", "objc_storeWeakOrNil", "objc_initWeakOrNil")
 def _objc_storeWeak(L):
     if _R(L).swift_retain:
         _R(L).hold(L.arg(1))             # (weak references are not cleared here, so the object has to stay)
+    if L.arg(1):
+        _note_weak(_R(L), L.arg(0), L.arg(1))
     L.m.put_u64(L.arg(0), L.arg(1))
     L.ret(L.arg(1))
 
@@ -1604,16 +1613,22 @@ def _objc_loadWeak(L):
 
 @libc("objc_destroyWeak")
 def _objc_destroyWeak(L):
+    places = _R(L).weak.get(L.m.u64(L.arg(0)))
+    if places:
+        places.discard(L.arg(0))
     L.m.put_u64(L.arg(0), 0)
 
 
 @libc("objc_copyWeak")
 def _objc_copyWeak(L):
+    _note_weak(_R(L), L.arg(0), L.m.u64(L.arg(1)))
     L.m.put_u64(L.arg(0), L.m.u64(L.arg(1)))
 
 
 @libc("objc_moveWeak")
 def _objc_moveWeak(L):
+    _note_weak(_R(L), L.arg(0), L.m.u64(L.arg(1)))
+    _R(L).weak.get(L.m.u64(L.arg(1)), set()).discard(L.arg(1))
     L.m.put_u64(L.arg(0), L.m.u64(L.arg(1)))
     L.m.put_u64(L.arg(1), 0)
 

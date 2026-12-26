@@ -27,6 +27,7 @@ import struct
 import sys
 import time
 import weakref
+from bisect import bisect_right
 from types import BuiltinFunctionType, FunctionType, ModuleType
 from typing import Dict, List
 
@@ -70,6 +71,8 @@ class Collector:
         self.own_types = set(_INNER)
         self.graves: Dict[str, str] = {}                   # (with =log: what was where, by address as text: a number would keep it)
         self.rounds = 0
+        self.asked_for = False
+        self.seen: Dict[int, int] = {}                     # an object -> a place that referred to it (see holder)
         if self.how & WRITES:
             self._watch_writes()
         if self.how & TEST:
@@ -93,13 +96,14 @@ class Collector:
             return
         saved = m.uc.context_save()
         begun = time.perf_counter()
-        if begun - self.input < 2 and len(self.values) < 3 * AT_LEAST and not self.how & TEST:
+        if not self.asked_for and begun - self.input < 2 and len(self.values) < 3 * AT_LEAST and not self.how & TEST:
             self.next = len(self.values) + 2000            # (not while somebody types)
             return
-        whole = len(self.old) + len(self.old_held) > self.enough or bool(self.how & TEST)
+        whole = self.asked_for or len(self.old) + len(self.old_held) > self.enough or bool(self.how & TEST)
         if whole:
             self.known += self.old
             self.old, self.old_held = [], set()
+        self.asked_for = False
         before = len(self.values) + len(self.known)
         try:
             gone = self.collect()
@@ -379,7 +383,6 @@ class Collector:
     def _check(self, dead: set, skip: tuple) -> None:
         """Is the address of one that goes still written somewhere? (In others that go, or in freed blocks, it may be.)"""
         from array import array
-        from bisect import bisect_right
 
         R, m = self.R, self.R.m
         starts, end = self._walk(), m.libc.heap_next
@@ -533,6 +536,44 @@ class Collector:
                   f"{c.name if c else ''} {m.read(p, min(size, 64))!r} ... {m.read(p + max(0, size - 32), 32)!r}", file=sys.stderr)
             for at_ in calls:
                 print(f"[garbage]      by {m.describe(at_)}", file=sys.stderr)
+
+    # ------------------------------------------------------------------ one object
+    def ask(self) -> None:
+        """Look for all that nobody has any more, as soon as may be."""
+        self.due = self.asked_for = True
+
+    def holder(self, obj: int, weak: set) -> tuple:
+        """(a place in the program's memory that refers to this object, other than these, or 0; is it in lists besides?) References that
+        nobody will ever use are found, too: an object that nothing refers to is gone, but one that something does may be as well."""
+        R, m = self.R, self.R.m
+        name, seen = struct.pack("<Q", obj), self.seen.get(obj, 0)
+        if seen and m.read(seen, 8) == name:
+            return seen, False                             # (where it was the last time)
+        if obj in R.held or obj in R.assoc.values():
+            return 1, False
+        lists = [(k, v) for k, v in dict.items(R.state) if type(v) in (containers.Items, containers.Table) and obj in self._names([v])]
+        rooms = []                                         # where their elements are
+        for at, v in lists:
+            items, _count, room = struct.unpack("<3Q", m.read(at + 16, 24))
+            if items:
+                rooms.append((items, items + 8 * room * (1 if type(v) is containers.Items else 4)))
+        starts = self._walk()
+        begin, end = m.libc.heap_start, m.libc.heap_next
+        if obj in self._registers():
+            return 1, bool(lists)
+        for lo, hi in [(begin, end)] + self._ranges((self.room[0], sum(self.room))):
+            while lo < hi:
+                part = m.read(lo, min(1 << 22, hi - lo))
+                i = part.find(name)
+                while i >= 0:
+                    place = lo + i
+                    if not place & 7 and place not in weak and not any(a <= place < b for a, b in rooms) and \
+                            not (begin <= place < end and starts and not self._is_block(starts[bisect_right(starts, place) - 1])):
+                        self.seen[obj] = place
+                        return place, bool(lists)
+                    i = part.find(name, i + 8)
+                lo += len(part)
+        return 0, bool(lists)
 
     def _is_block(self, p: int) -> bool:
         return self.R.m.u64(p - 8) == MAGIC ^ p

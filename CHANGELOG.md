@@ -2,11 +2,13 @@
 
 ## 1.1 (in progress)
 
-- Raycast 1.50, the official and unmodified app, opens: the launcher, its search with fuzzy matching, its commands.
+- Raycast 1.50, the official and unmodified app, opens: the launcher, its search with fuzzy matching, its commands and their views
+  (Clipboard History), its hot key (Option+Space), Return, Escape and the arrow keys.
 - Handlers of programs that were started (`terminationHandler`, `readabilityHandler`) and timers of other queues run on threads of their
   own, as on a Mac. The main thread may wait for them.
 - Text transforms in ICU's language (`Any-Latin; Latin-ASCII; Lower`), with Cyrillic, Greek, Kana, Hangul, Hebrew and Arabic letters.
 - Windows without a title bar (transparent, without a title and buttons) have none; a window's level puts it above other programs.
+- A closed window that nothing refers to any more is gone: weak references to it become nil.
 - Rows, cells and tables that draw their own selection and border are asked first.
 - `NSURLCache` keeps what programs put there, `NSBackgroundActivityScheduler` keeps to its interval, numbers round as
   `NSDecimalNumberHandler` says.

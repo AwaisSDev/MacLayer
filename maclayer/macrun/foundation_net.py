@@ -590,10 +590,15 @@ for _kind in ("data", "download"):
         _new("NSURLSession", f"{_kind}TaskWith{_form}:", f"{_kind}TaskWith{_form}:completionHandler:")(_make_task)
 
 
-@_new("NSURLSession", "uploadTaskWithRequest:fromData:", "uploadTaskWithRequest:fromData:completionHandler:")
+@_new("NSURLSession", "uploadTaskWithRequest:fromData:", "uploadTaskWithRequest:fromData:completionHandler:",
+      "uploadTaskWithRequest:fromFile:", "uploadTaskWithRequest:fromFile:completionHandler:")
 def _upload_task(R, obj, sel):
     handler = R.x(4) if sel.endswith("completionHandler:") else 0
-    body = data_bytes(R, R.x(3)) if R.x(3) else b""
+    if "fromFile:" in sel:
+        data = R.send(R.host("NSData").addr, "dataWithContentsOfURL:", R.x(3)) if R.x(3) else 0
+        body = data_bytes(R, data) if data else b""
+    else:
+        body = data_bytes(R, R.x(3)) if R.x(3) else b""
     R.ret(_new_task(R, obj, _request_arg(R, R.x(2)), handler, False, body))
 
 

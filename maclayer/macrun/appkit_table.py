@@ -36,6 +36,7 @@ class TableState:
         self.selection: set = set()
         self.selected_columns: set = set()
         self.lead = self.anchor = -1
+        self.reloaded = False                           # new data came since the selection was made
         self.rows: Optional[int] = None
         self.offsets: Optional[List[float]] = None      # each row's top, when heights differ
         self.shown: Dict[int, dict] = {}                # row -> {"row": row view, "cells": {column: view}}
@@ -557,6 +558,7 @@ def _selection_changed(R: Runtime, obj: int) -> None:
     from .bindings import table_selection_changed
 
     t = table(R, obj)
+    t.reloaded = False
     for row in t.shown:
         _show_selected(R, obj, t, row)
     appkit._changed(R, view(R, obj))
@@ -571,7 +573,7 @@ def select(R: Runtime, obj: int, rows, lead: Optional[int] = None) -> None:
         t.lead = lead
     elif rows:
         t.lead = max(rows)
-    if rows != t.selection:
+    if rows != t.selection or t.reloaded:
         t.selection = rows
         _selection_changed(R, obj)
 
@@ -899,6 +901,10 @@ def _table_set_header(R, obj, sel):
 
 @method("NSTableView", "reloadData")
 def _table_reload(R, obj, sel):
+    """New data. The rows stay selected here, but AppKit promises that to nobody: a program that selects them again means what is in
+    them now, and is told of it as of any selection."""
+    t = table(R, obj)
+    t.reloaded = bool(t.selection) and view_based(R, t)
     reload(R, obj)
 
 

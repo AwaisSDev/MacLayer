@@ -145,6 +145,7 @@ class NibLoader:
             return self._custom_view(index, arch)
         if name == "NSWindowTemplate":
             obj = self._window(index, arch)
+            self.R.state[("from-nib", obj)] = 1        # (the nib's owner keeps what is in it)
             return obj
         if name == "NSNibExternalObjectPlaceholder":
             obj = self.externals.get(self.text(arch.get("NSExternalObjectPlaceholderIdentifier")), 0)
