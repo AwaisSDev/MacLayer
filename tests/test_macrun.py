@@ -1131,7 +1131,7 @@ def test_gui_quick_look(tmp_path):
     (tmp_path / "what.unknown").write_bytes(b"\0\1\2")
     shot = tmp_path / "shot.png"
     lines = gui_test("previews", "wait:1500", shot, env={"PREVIEWS": guest_path_str(tmp_path)})
-    assert lines == ["loose at 0, 50 high", "exists 0", "begins", "exists 1, controlled by us 1, The blue.png", "The what.unknown 1", "ends"]
+    assert lines == ["text 180 of 180", "loose at 0, 50 high", "exists 0", "begins", "exists 1, controlled by us 1, The blue.png", "The what.unknown 1", "ends"]
     img = Image.open(shot).convert("RGB")
     top = img.height - 300
     r, _g, b = img.getpixel((100, top + 60))               # the picture, as large as fits
@@ -1350,9 +1350,9 @@ def test_gui_view_based_table(tmp_path):
     out = gui_test("table", "wait:200;clickat:60,100;clickat:60,140;key:down;key:shift+down;clickat:60,60;"
                             "dblclickat:260,200;wheel:100,150,-30;menu:About;clickat:300,50;clickat:300,50",
                    shot=tmp_path / "table.png")
-    assert out == ["selected 1: 1-1", "selected 1: 2-2", "sort name 1 first Person 00 of 1", "selected 1: 6-6",
-                   "open Person 06 column 1", "rows 21+11, few cells made: 1", "sort age 1 first Person 00 of 2",
-                   "sort age 0 first Person 27 of 2"]
+    assert out == ["selected 1: 1-1", "selected 1: 2-2", "sort name 1 first Person 00 of 1, made 0", "selected 1: 6-6",
+                   "open Person 06 column 1", "rows 21+11, few cells made: 1", "sort age 1 first Person 00 of 2, made 22",
+                   "sort age 0 first Person 27 of 2, made 22"]
 
 
 @pytest.mark.skipif(not HAVE_PIL, reason="needs Pillow")

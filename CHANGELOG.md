@@ -32,6 +32,8 @@
   comes to the front leaves the keyboard to the window that has it.
 - The insets of scroll views (`contentInsets`): documents scroll out from under what covers the edges, bars keep clear of it, and tables,
   collections and texts fit between them. Columns of a stack that are to be equally wide are so as far as there is room.
+- A preview that gets its item before its size, and a table's cells whose names do not last, no longer go wrong (the latter ended Raycast
+  on Windows at its first start).
 - `performValidatedReplacementInRange:withAttributedString:` of text views; `%.f` means no decimals in `NSString` formats too.
 - `fittingSize` of a label that is to be so wide is as high as its text is then.
 - `URLForDirectory:inDomain:…` knows every folder and domain. Before, it said that the Trash was the user's own folder, so programs that leave

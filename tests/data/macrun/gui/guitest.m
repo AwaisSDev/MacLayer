@@ -209,6 +209,20 @@ static NSScrollView *scrolled(NSView *document) {
 @end
 @implementation Person @end
 
+@interface NSMutableString (Whole)
+- (void)setString:(NSString *)s;
+@end
+@interface Named : NSTableCellView @end                    // what it answers for its name does not last longer than it is in the table
+@implementation Named { NSMutableString *name; }
+- (NSString *)identifier { return name; }
+- (void)setIdentifier:(NSString *)s { name = [s mutableCopy]; }
+- (void)removeFromSuperview {
+    [super removeFromSuperview];
+    NSMutableString *was = name;
+    name = [was mutableCopy];
+    [was setString:@"gone"];
+}
+@end
 @interface Table : NSObject <NSApplicationDelegate>
 @property (strong) NSTableView *table;
 @property (strong) NSMutableArray *people;
@@ -245,7 +259,7 @@ static NSScrollView *scrolled(NSView *document) {
     NSTableCellView *cell = (NSTableCellView *)[t makeViewWithIdentifier:c.identifier owner:self];
     if (!cell) {
         self.made++;
-        cell = [[NSTableCellView alloc] initWithFrame:NSMakeRect(0, 0, 100, 20)];
+        cell = [[Named alloc] initWithFrame:NSMakeRect(0, 0, 100, 20)];
         cell.identifier = c.identifier;
         NSTextField *f = [NSTextField labelWithString:@""];
         f.frame = NSMakeRect(2, 2, 96, 16);
@@ -266,7 +280,9 @@ static NSScrollView *scrolled(NSView *document) {
     NSSortDescriptor *d = t.sortDescriptors[0];
     [self.people sortUsingDescriptors:t.sortDescriptors];
     [t reloadData];
-    say(@"sort %@ %d first %@ of %lu", d.key, d.ascending, [self.people[0] name], [t.sortDescriptors count]);
+    [t reloadData];
+    [t layoutSubtreeIfNeeded];
+    say(@"sort %@ %d first %@ of %lu, made %d", d.key, d.ascending, [self.people[0] name], [t.sortDescriptors count], self.made);
 }
 - (void)opened:(NSTableView *)t { say(@"open %@ column %ld", [self.people[t.clickedRow] name], t.clickedColumn); }
 - (void)about:(id)s {
@@ -2616,9 +2632,12 @@ extern char *getenv(const char *);
     }
     items = all;
     for (int i = 0; i < 2; i++) {
-        QLPreviewView *q = [[QLPreviewView alloc] initWithFrame:NSMakeRect(10 + 190 * i, 190, 180, 100)];
+        QLPreviewView *q = [[QLPreviewView alloc] initWithFrame:NSMakeRect(0, 0, 0, 0)];           // (its size comes later)
         [root addSubview:q];
         q.previewItem = items[i];
+        q.frame = NSMakeRect(10 + 190 * i, 190, 180, 100);
+        NSScrollView *s = (id)q.subviews[0];
+        if ([s isKindOfClass:[NSScrollView class]]) say(@"text %g of %g", s.documentView.frame.size.width, s.contentSize.width);
     }
     outer = [[NSView alloc] initWithFrame:NSMakeRect(0, 0, 100, 100)];
     loose = [[NSView alloc] initWithFrame:NSMakeRect(0, 0, 10, 10)];

@@ -6,7 +6,7 @@ from __future__ import annotations
 import os
 
 from .appkit import view
-from .appkit_extras import APPKIT_MODULES
+from .appkit_extras import APPKIT_MODULES, FRAME_HOOKS
 from .foundation import new_string, py_str
 from .objc import Runtime, host_class, method, classmethod_
 
@@ -14,6 +14,7 @@ APPKIT_MODULES.add("quicklook")
 host_class("QLPreviewView", "NSView")
 host_class("QLPreviewPanel", "NSPanel")
 MOST = 1 << 20                                             # of a text
+SOME = 16.0                                                # points: less is no room to show anything in
 
 
 def _new(R: Runtime, cls: str, sel: str, *args, fargs=()) -> int:
@@ -68,6 +69,7 @@ def kind_of(R: Runtime, path: str) -> str:
 def _text_view(R: Runtime, size, text: str, rich: str) -> int:
     scroll = _new(R, "NSScrollView", "initWithFrame:", fargs=(0.0, 0.0, *size))
     R.send(scroll, "setHasVerticalScroller:", 1)
+    R.send(scroll, "setAutohidesScrollers:", 1)
     words = _new(R, "NSTextView", "initWithFrame:", fargs=(0.0, 0.0, *size))
     R.send(words, "setEditable:", 0)
     if rich:
@@ -75,6 +77,7 @@ def _text_view(R: Runtime, size, text: str, rich: str) -> int:
     else:
         R.send(words, "setFont:", R.send(R.host("NSFont").addr, "userFixedPitchFontOfSize:", fargs=(11.0,)))
         R.send(words, "setString:", new_string(R, text))
+    R.send(words, "setAutoresizingMask:", 2)
     R.send(scroll, "setDocumentView:", words)
     return scroll
 
@@ -112,7 +115,11 @@ def show(R: Runtime, obj: int) -> None:
     path = item_path(R, item)
     if not path:
         return
-    size = tuple(max(1.0, n) for n in view(R, obj).frame[2:])
+    size = view(R, obj).frame[2:]
+    if min(size) < SOME:                                   # (nothing can be laid out in that: once it has a size)
+        R.state[("ql-waits", obj)] = True
+        return
+    R.state.pop(("ql-waits", obj), None)
     host, inside = R.m.map_path(path), 0
     kind = kind_of(R, host) if os.path.isfile(host) else ""
     if kind == "picture":
@@ -135,6 +142,14 @@ def show(R: Runtime, obj: int) -> None:
     inside = inside or _about(R, size, path, item_title(R, item))
     R.send(inside, "setAutoresizingMask:", 2 | 16)
     R.send(obj, "addSubview:", inside)
+
+
+def _frame_changed(R: Runtime, v, _old) -> None:
+    if ("ql-waits", v.obj) in R.state and min(v.frame[2:]) >= SOME:
+        show(R, v.obj)
+
+
+FRAME_HOOKS.append(_frame_changed)
 
 
 # ======================================================================= QLPreviewView

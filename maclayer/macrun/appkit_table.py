@@ -323,10 +323,11 @@ def _retire(R: Runtime, obj: int, t: TableState, row: int) -> None:
     for v in list(parts["cells"].values()) + [parts["row"]]:
         R.state.pop(("table-row", v), None)
         name = R.send(v, "identifier")
+        name = py_str(R, name) if name else ""             # (now: it may be made for the asking, and gone after the next message)
         if v != parts["row"]:
             R.send(v, "removeFromSuperview")
         if name:
-            t.pool.setdefault(py_str(R, name), []).append(v)
+            t.pool.setdefault(name, []).append(v)
     R.send(parts["row"], "removeFromSuperview")
     if R.responds(t.delegate, "tableView:didRemoveRowView:forRow:"):
         R.send(t.delegate, "tableView:didRemoveRowView:forRow:", obj, parts["row"], row)
@@ -1979,8 +1980,8 @@ def _draw_header(R, v, p) -> None:
         if found and found[0] == "guest" or inner and inner[0] == "guest":
             R.send(cell, "drawWithFrame:inView:", v.obj, fargs=(x, 0.0, cw, h))
         else:
-            text = R.send(cell, "stringValue")
             align = R.send(cell, "alignment")
+            text = R.send(cell, "stringValue")
             text_in(gui(R), p, (x + 4, 0.0, max(0.0, cw - 10), h - 1), py_str(R, text) if text else "", (11.0, False),
                     TEXT, align=align if align in (1, 2) else 0, ellipsis=True)
         proto = sort_prototype(R, c)
