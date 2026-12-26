@@ -30,6 +30,9 @@
   and the separators of the locale.
 - A window that is shown as the key window is told by `makeKeyWindow`, so programs that answer it themselves notice. One that only
   comes to the front leaves the keyboard to the window that has it.
+  A window that is told to become the key window does not count as it before, and is seen only then: Raycast moves to the middle of the
+  screen there.
+- On Windows, a window without a frame has no menu bar any more (its keys still work).
 - The insets of scroll views (`contentInsets`): documents scroll out from under what covers the edges, bars keep clear of it, and tables,
   collections and texts fit between them. Columns of a stack that are to be equally wide are so as far as there is room.
 - A preview that gets its item before its size, and a table's cells whose names do not last, no longer go wrong (the latter ended Raycast

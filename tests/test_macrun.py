@@ -877,10 +877,15 @@ def test_gui_menubar():
 
 @needs_unicorn
 @pytest.mark.skipif(os.name != "nt", reason="needs Windows' windows")
-@pytest.mark.parametrize("window", ["menubar", "fields", "shares"])
+@pytest.mark.parametrize("window", ["menubar", "fields", "shares", "launcher"])
 def test_gui_real_windows(window):
+    """Every window with a frame has the menu bar, one without has not."""
     r = run_mac(DATA / "gui" / "guitest", window, env={"MACLAYER_GUI_SCRIPT": "wait:500;dump;quit"})
-    assert r.returncode == 0, r.stderr.decode("utf-8", "replace")
+    said = r.stderr.decode("utf-8", "replace")
+    assert r.returncode == 0, said
+    if window == "launcher":
+        bars = {title: bool(bar) for title, bar in re.findall(r"^window '(.*?)' .*?( menu bar)?\r?$", said, re.M)}
+        assert bars.pop("no frame") is False and all(bars.values()) and bars, said
 
 
 @pytest.mark.skipif(not HAVE_PIL, reason="needs Pillow")
@@ -1101,7 +1106,7 @@ def test_gui_main_thread_waits():
 def test_gui_closed_windows():
     """A weak reference to a closed window becomes nil, unless something else still refers to it; a window's own -makeKeyWindow
     is called each time it is shown as the key window."""
-    assert gui_test("passing", "wait:9000") == ["make key: visible 1, key 0 then 1"] * 2 + ["windows 4", "known 0 kept 1 listed 1"]
+    assert gui_test("passing", "wait:9000") == ["make key: visible 1, key 0 then 1"] * 3 + ["windows 4", "known 0 kept 1 listed 1"]
 
 
 @pytest.mark.skipif(not HAVE_PIL, reason="needs Pillow")

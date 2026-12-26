@@ -134,6 +134,7 @@ _sig(user32.CreateMenu, W.HMENU)
 _sig(user32.CreatePopupMenu, W.HMENU)
 _sig(user32.AppendMenuW, W.BOOL, W.HMENU, W.UINT, ctypes.c_size_t, W.LPCWSTR)
 _sig(user32.SetMenu, W.BOOL, W.HWND, W.HMENU)
+_sig(user32.GetMenu, W.HMENU, W.HWND)
 _sig(user32.DrawMenuBar, W.BOOL, W.HWND)
 _sig(user32.ShowWindow, W.BOOL, W.HWND, ctypes.c_int)
 _sig(user32.UpdateWindow, W.BOOL, W.HWND)
@@ -637,7 +638,7 @@ class Win32Backend(Backend):
         from ..appkit_toolbar import layout_bar
 
         layout_bar(R, w)
-        menu = self._build_menubar(st.main_menu) if st.main_menu else None
+        menu = self._menu_of(w, st.main_menu)
         x, y, ow, oh = self._outer(w, menu is not None)
         hwnd = user32.CreateWindowExW(0, "MacLayerWindow", w.title, self._style(w), x, y, ow, oh, None, menu,
                                       self.hinst, None)
@@ -918,8 +919,11 @@ class Win32Backend(Backend):
         if want != now:                                  # another style mask: another frame
             user32.SetWindowLongW(w.native, -16, want - (1 << 32) if want >> 31 else want)
             user32.SetWindowPos(w.native, None, 0, 0, 0, 0, 0x37)              # (SWP_FRAMECHANGED and nothing else)
+            from .. import appkit
+
+            user32.SetMenu(w.native, self._menu_of(w, appkit.app_state(self.R).main_menu))
         self._put_above(w)
-        x, y, ow, oh = self._outer(w, bool(self.menu_items))
+        x, y, ow, oh = self._outer(w, bool(user32.GetMenu(w.native)))
         user32.MoveWindow(w.native, x, y, ow, oh, True)
 
     def minimize_window(self, w) -> None:
@@ -1086,9 +1090,15 @@ class Win32Backend(Backend):
         if chosen in self.menu_items:
             appkit.menu_activated(self.R, self.menu_items[chosen])
 
+    def _menu_of(self, w, menu):
+        """The menu bar in a window: one without a frame (a launcher, a splash screen) has none. Its keys work there all the same."""
+        from ..appkit_windows import framed
+
+        return self._build_menubar(menu) if menu and framed(self.R, w) else None
+
     def set_menu(self, menu) -> None:
-        for hwnd in list(self.windows_by_hwnd):
-            user32.SetMenu(hwnd, self._build_menubar(menu))
+        for hwnd, w in list(self.windows_by_hwnd.items()):
+            user32.SetMenu(hwnd, self._menu_of(w, menu))
             user32.DrawMenuBar(hwnd)
 
     def message_box(self, message: str, info: str, buttons: List[str]) -> int:
@@ -1770,7 +1780,8 @@ class Win32Backend(Backend):
             sys.stderr.write(f"status item {appkit_extras.status_item_summary(self.R, item)}"
                              f"{' (tray icon)' if item in self.tray.icons else ''}\n")
         for w in self.windows():
-            sys.stderr.write(f"window {w.title!r} visible={w.visible} frame={w.frame}\n")
+            bar = " menu bar" if w.native is not None and user32.GetMenu(w.native) else ""
+            sys.stderr.write(f"window {w.title!r} visible={w.visible} frame={w.frame}{bar}\n")
             for v in (v for root in appkit.roots(w) for v in self.walk(root)):
                 native = ""
                 if v.native is not None and w.native is not None:

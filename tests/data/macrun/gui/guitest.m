@@ -2484,6 +2484,11 @@ static NSWindow *passing(NSString *title) {
 @implementation Passing
 - (void)start { [self performSelector:@selector(open) withObject:nil afterDelay:0.01]; }
 - (void)open {
+    Noticing *only = [[Noticing alloc] initWithContentRect:NSMakeRect(0, 0, 200, 100) styleMask:15 backing:2 defer:NO];
+    only.releasedWhenClosed = NO;
+    for (NSWindow *w in [[NSApplication sharedApplication] windows]) [w orderOut:nil];
+    [only makeKeyAndOrderFront:nil];                        // (no window at all had the keyboard before)
+    [only close];
     self.known = passing(@"known");
     self.keeper = passing(@"kept");
     self.kept = self.keeper;
@@ -2556,9 +2561,20 @@ static void pin(NSView *v, NSView *to, double by) {
     [v.bottomAnchor constraintEqualToAnchor:to.bottomAnchor constant:-by].active = YES;
 }
 
+@interface NSWindow (Frameless)
+@property NSInteger titleVisibility;
+@property BOOL titlebarAppearsTransparent;
+- (void)orderFront:(id)sender;
+@end
 @interface Launcher : NSObject <NSApplicationDelegate> @end
-@implementation Launcher { NSViewController *list; NSVisualEffectView *back; }
+@implementation Launcher { NSViewController *list; NSVisualEffectView *back; NSWindow *plain; }
 - (void)start {
+    plain = [[NSWindow alloc] initWithContentRect:NSMakeRect(50, 60, 70, 80) styleMask:0x8081 backing:2 defer:NO];
+    plain.title = @"no frame";
+    plain.titleVisibility = 1;
+    plain.titlebarAppearsTransparent = YES;
+    [plain orderFront:nil];
+    [win makeKeyAndOrderFront:nil];
     NSView *red = [[Red alloc] initWithFrame:NSMakeRect(0, 0, 400, 300)];
     [root addSubview:red];
     back = [[NSVisualEffectView alloc] initWithFrame:NSMakeRect(0, 0, 10, 10)];

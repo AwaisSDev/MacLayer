@@ -81,7 +81,8 @@ def _win_can_main(R, obj, sel):
 
 @method("NSWindow", "isKeyWindow")
 def _win_is_key(R, obj, sel):
-    R.ret(1 if appkit.key_window(R) == obj else 0)
+    key = R.data_cells.get("key-window", 0) if R.state.get("becoming-key") == obj else appkit.key_window(R)
+    R.ret(1 if key == obj else 0)
 
 
 @method("NSWindow", "isMainWindow")
@@ -89,7 +90,8 @@ def _win_is_main(R, obj, sel):
     R.ret(1 if R.data_cells.get("main-window", 0) == obj and window(R, obj).visible else 0)
 
 
-def show(R: Runtime, win: int, key: bool, front: bool = True) -> None:
+def show(R: Runtime, win: int, key: bool, front: bool = True, seen: bool = True) -> None:
+    """seen: on the screen too, not only for the program."""
     from .autolayout import layout_window
 
     w = window(R, win)
@@ -108,7 +110,8 @@ def show(R: Runtime, win: int, key: bool, front: bool = True) -> None:
     layout_window(R, w)
     if key:
         make_key(R, win)
-    gui(R).show_window(w)
+    if seen:
+        gui(R).show_window(w)
     if first:
         initial = R.state.get(("initial-first-responder", win), 0)
         if initial and not R.state.get(("first-responder", win)):
@@ -121,12 +124,18 @@ def show(R: Runtime, win: int, key: bool, front: bool = True) -> None:
 
 @method("NSWindow", "makeKeyAndOrderFront:", "makeKeyWindow", "makeMainWindow")
 def _win_make_key(R, obj, sel):
-    """In front first, then key by the message a program's own window may answer (a launcher that stays open notices it there)."""
+    """In front first, then key by the message a program's own window may answer (a launcher that stays open notices it there, and goes
+    to its place as long as it is not the key window; only then is it seen)."""
     from .coreanimation import overridden
 
     if sel == "makeKeyAndOrderFront:" and overridden(R, obj, "makeKeyWindow"):
-        show(R, obj, False)
+        w = window(R, obj)
+        show(R, obj, False, seen=w.visible)
+        R.state["becoming-key"] = obj
         R.send(obj, "makeKeyWindow")
+        R.state.pop("becoming-key", None)
+        if w.visible:
+            gui(R).show_window(w)
     elif sel == "makeKeyAndOrderFront:" or window(R, obj).visible:
         show(R, obj, True)
 
