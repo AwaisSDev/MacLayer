@@ -49,6 +49,7 @@ OVERLAYS = [
     ("CoreFoundation", ["overlays/CoreFoundation/CoreFoundation.swift"], "/usr/lib/swift/libswiftCoreFoundation.dylib", COMMON),
     ("CoreGraphics", ["overlays/CoreGraphics/CGFloat.swift", "overlays/CoreGraphics/CoreGraphics.swift", "overlays/CoreGraphics/Private.swift"],
      "/usr/lib/swift/libswiftCoreGraphics.dylib", ["-I", str(SDK / "usr/include/Darwin")]),
+    ("os", ["overlays/os/os.swift"], "/usr/lib/swift/libswiftos.dylib", COMMON),            # (Foundation's newer half logs)
     ("Foundation", ["overlays/Foundation/Bridging.swift", "overlays/Foundation/Numbers.swift",
                     "overlays/Foundation/API.swift", "overlays/Foundation/Notification.swift",
                     "overlays/Foundation/URL.swift", "overlays/Foundation/Data.swift",
@@ -70,7 +71,7 @@ OVERLAYS = [
      "/usr/lib/swift/libswiftFoundation.dylib", ["-I", str(SDK / "usr/include/Darwin"), "-I", str(SDK / "usr/include"),
                                                  "-Xcc", "-DSWIFT_SDK_OVERLAY_DISPATCH_EPOCH=2"]),
     *[(m, [f"overlays/{m}/{f}.swift"], f"/usr/lib/swift/libswift{m}.dylib", COMMON) for m, f in (
-        ("os", "os"), ("CoreMedia", "Time"), ("QuartzCore", "QuartzCore"), ("AppKit", "AppKit"))],
+        ("CoreMedia", "Time"), ("QuartzCore", "QuartzCore"), ("AppKit", "AppKit"))],
     ("UniformTypeIdentifiers", ["overlays/UniformTypeIdentifiers/UTType.swift"],
      "/System/Library/Frameworks/UniformTypeIdentifiers.framework/Versions/A/UniformTypeIdentifiers", COMMON),
     # frameworks written in Swift alone

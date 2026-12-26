@@ -621,16 +621,16 @@ def _window_hide(R, obj, sel):
 
 @method("NSWindow", "close", "performClose:")
 def _window_close(R, obj, sel):
-    if sel == "performClose:" and not window_should_close(R, obj):
-        return
+    if sel == "performClose:" and not (R.send(obj, "styleMask") & 2 and window_should_close(R, obj)):
+        return                                             # (a window without a close button only beeps)
     close_window(R, obj)
 
 
 def window_should_close(R: Runtime, obj: int) -> bool:
     w = window(R, obj)
-    if w.delegate and R.responds(w.delegate, "windowShouldClose:"):
-        if not R.send(w.delegate, "windowShouldClose:", obj) & 0xFF:
-            return False
+    asked = next((o for o in (w.delegate, obj) if o and R.responds(o, "windowShouldClose:")), 0)
+    if asked and not R.send(asked, "windowShouldClose:", obj) & 0xFF:
+        return False
     if R.data_cells.get("open_documents"):
         from .appkit_saving import ask_document
 

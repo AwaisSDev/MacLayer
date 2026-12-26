@@ -38,3 +38,10 @@ cat > Sketch.app/Contents/Info.plist <<PLIST
 <key>NSPrincipalClass</key><string>NSApplication</string>
 </dict></plist>
 PLIST
+# (SwiftUI's: tools/macrun-swift/packages.py has to have been run)
+for a in arm64 x86_64; do
+    "$SWIFT_TOOLCHAIN/usr/bin/clang" -target $a-apple-macos13 -c Borders.S -o Borders.$a.o
+    $B --arch $a --lib "$PWD/Borders.$a.o" --compile Borders.swift -o Borders.$a
+done
+${LIPO:-llvm-lipo-18} -create Borders.arm64 Borders.x86_64 -output Borders
+rm Borders.arm64 Borders.x86_64 Borders.*.o

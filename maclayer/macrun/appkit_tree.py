@@ -59,6 +59,34 @@ def appeared(R: Runtime, which: List[int]) -> None:
             R.send(c, "viewDidAppear")
 
 
+def appeared_soon(R: Runtime, which: List[int]) -> None:
+    """viewDidAppear for views that came into a window on the screen: once the program is through with them (they have their
+    constraints and children only then) and the window is laid out again."""
+    st = appkit.app_state(R)
+    if not which:
+        return
+    if st.backend is None or not st.running:
+        return appeared(R, which)
+    waiting = R.state.setdefault("appearing", [])
+    for c in which:
+        R.send(c, "retain")
+    waiting += which
+    if len(waiting) > len(which):
+        return
+
+    def run():
+        from .autolayout import layout_window
+
+        for w in st.backend.windows():
+            if w.visible:
+                layout_window(R, w)
+        now, waiting[:] = list(waiting), []
+        appeared(R, now)
+        for c in now:
+            R.send(c, "release")
+    st.backend.after(0.0, run)
+
+
 def disappearing(R: Runtime, which: List[int]) -> List[int]:
     gone = [c for c in which if R.state.get(("on-view", c))]
     for c in gone:
@@ -100,7 +128,7 @@ def enter(R: Runtime, root, win: int) -> None:
     for v in moved:
         tell(R, v.obj, "viewDidMoveToWindow")
     disappeared(R, gone)
-    appeared(R, new)
+    appeared_soon(R, new)
 
 
 # ======================================================================= superviews

@@ -233,12 +233,7 @@ def command(R: Runtime, s: FieldEditor, name: str) -> bool:
         now = ev.events(R).current
         if now and R.send(v.window, "performKeyEquivalent:", now) & 0xFF:
             return True
-        up = v.superview
-        while up:
-            if R.responds(up, name):
-                R.send(up, name, s.obj)
-                return True
-            up = R.send(up, "nextResponder")
+        ev.cancelled(R, v.window, R.send(v.obj, "nextResponder") or v.window)
         return True
     if name == "insertNewlineIgnoringFieldEditor:":
         return s.insert("\n")

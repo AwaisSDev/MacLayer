@@ -675,6 +675,15 @@ def _resp_key_equivalent(R, obj, sel):
     R.ret(0)
 
 
+def cancelled(R: Runtime, win: int, first: int) -> None:
+    """Escape, and no button for it: whoever handles that from the first one up; a panel goes."""
+    for command in ("cancelOperation:", "cancel:"):
+        if R.send(first, "tryToPerform:with:", R.sel(command), 0) & 0xFF:
+            return
+    if R.is_kind(win, "NSPanel"):
+        R.send(win, "performClose:", 0)
+
+
 @method("NSWindow", "keyDown:")
 def _win_key_down(R, obj, sel):
     """Keys nobody took: Return presses the default button, Escape the one that cancels, Tab moves on."""
@@ -690,10 +699,7 @@ def _win_key_down(R, obj, sel):
     if content and not e["flags"] & (COMMAND | CONTROL) and R.send(content, "performKeyEquivalent:", R.x(2)) & 0xFF:
         return
     if char == "\x1b" or char == "." and e["flags"] & COMMAND:          # (whoever has the keyboard first, then those above it)
-        first = R.state.get(("first-responder", obj), 0) or obj
-        for command in ("cancelOperation:", "cancel:"):
-            if R.send(first, "tryToPerform:with:", R.sel(command), 0) & 0xFF:
-                break
+        cancelled(R, obj, R.state.get(("first-responder", obj), 0) or obj)
 
 
 def _key_views(R: Runtime, win: int) -> List[int]:

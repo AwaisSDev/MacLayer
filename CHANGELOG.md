@@ -35,7 +35,11 @@
 - Settings that MacLayer has no method for (a window's `identifier`, say) keep what they are given: Swift objects among them were gone when the
   program asked for them again, which now and then ended cmux as it started; blocks are copied.
 - Grids whose cells are as large as the width allows get that width before they are asked; Raycast's emoji search no longer stands still.
-- Escape and Command-. go to the view with the keyboard and those above it.
+- Escape and Command-. go to the view with the keyboard and those above it, and a panel closes with it. `performClose:` leaves windows without
+  a close button alone, and a window may answer `windowShouldClose:` itself.
+- `viewDidAppear` of a view that comes into a window on the screen comes when it has its constraints and its size, not before. A view that is
+  not in a window does not get its keyboard. Raycast's forms have the keyboard in their first field now, and Escape leaves them.
+- SwiftUI: `strokeBorder` with a line width gives what programs for macOS 13 and older were compiled for. Pearcleaner stopped there now and then.
 - The programs of Windows' Start menu are in `/Applications` for the programs that run here: launchers find them, show their icons and start
   them (`MACLAYER_WINDOWS_APPS=0`: they are not).
 - Programs know which program of Windows is in front (`frontmostApplication`: its name, file and icon), also under a panel that leaves it

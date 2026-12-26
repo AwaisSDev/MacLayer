@@ -1135,12 +1135,16 @@ class Runtime:
             where = self.m.describe(obj) if hasattr(self.m, "describe") else "?"
             hint = f" (it is {where}: an imported symbol maclayer does not provide as data)" \
                 if where.startswith("stub ") else ""
-            if self.garbage.how & 4:                     # MACLAYER_GC=log
-                print(f"[garbage] round {self.garbage.rounds}; {obj:#x} was: {self.garbage.graves.get(hex(obj), 'nothing it knew')}", file=sys.stderr)
-                for i, where in enumerate(self.m.backtrace(16), 1):
-                    print(f"[macrun]   #{i} {where}", file=sys.stderr)
+            self._tell_grave(obj)
             raise ObjCError(f"message sent to {obj:#x}, which is not an Objective-C object{hint}")
         return c
+
+    def _tell_grave(self, obj: int) -> None:
+        """What was at an address that is no object any more, and who asks for it (with MACLAYER_GC=log)."""
+        if self.garbage.how & 4:
+            print(f"[garbage] round {self.garbage.rounds}; {obj:#x} was: {self.garbage.graves.get(hex(obj), 'nothing it knew')}", file=sys.stderr)
+            for i, where in enumerate(self.m.backtrace(24), 1):
+                print(f"[macrun]   #{i} {where}", file=sys.stderr)
 
     def lookup(self, c: ObjCClass, sel: str) -> Optional[Tuple[str, object]]:
         key = (c.addr, sel)
@@ -1266,6 +1270,8 @@ class Runtime:
             c = start or self.class_of(obj)
         except Exception as e:  # noqa: BLE001 - an unreadable receiver: say which message, from where
             caller = self.m.describe(self.m.return_address()) if hasattr(self.m, "uc") else "?"
+            if not isinstance(e, ObjCError):
+                self._tell_grave(obj)
             raise ObjCError(f"-[? {sel}] sent to {obj:#x}, which is not an Objective-C object "
                             f"(called from {caller}): {e}") from None
         k = self.by_addr.get(obj) if c.is_meta else c

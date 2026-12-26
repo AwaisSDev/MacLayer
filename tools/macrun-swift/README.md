@@ -20,7 +20,10 @@ macrun runs Swift programs compiled for arm64 macOS on the real Swift runtime:
 ```bash
 # once: the macOS toolchain package (stdlib modules) and the Linux toolchain of the same version
 python tools/macrun-swift/extract.py swift-6.4.4-RELEASE-osx.pkg runtime/       # runtime dylibs
-python tools/macrun-swift/build.py --toolchain swift-6.4.4-RELEASE-ubuntu24.04 --macos-pkg swift-6.4.4-RELEASE-osx.pkg
+python tools/macrun-libcxx/build.py                                             # (its C headers)
+python tools/macrun-swift/build.py --toolchain swift-6.4.4-RELEASE-ubuntu24.04 --macos-pkg swift-6.4.4-RELEASE-osx.pkg --only Darwin ObjectiveC
+python tools/macrun-swift/packages.py --toolchain swift-6.4.4-RELEASE-ubuntu24.04 --sources ~/src Combine      # (Dispatch and Foundation need it)
+python tools/macrun-swift/build.py --toolchain swift-6.4.4-RELEASE-ubuntu24.04 --sources ~/src
 # Combine, SwiftUI and what they need; then the overlays that build on SwiftUI
 python tools/macrun-swift/packages.py --toolchain swift-6.4.4-RELEASE-ubuntu24.04 --sources ~/src
 python tools/macrun-swift/build.py --toolchain ... --only ExtensionKit _Translation_SwiftUI WidgetKit

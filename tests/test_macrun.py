@@ -1418,8 +1418,18 @@ def test_gui_collection_view_reckoned(tmp_path):
 @pytest.mark.skipif(not HAVE_PIL, reason="needs Pillow")
 def test_gui_kept():
     """A property that MacLayer has not heard of keeps a copy of a block, which lived on the stack; Escape and Command-. go to the view
-    with the keyboard and those above it."""
-    assert gui_test("kept", "wait:100;key:escape;wait:50;key:cmd+.;wait:50") == ["the block: 245", "first 1", "cancelled 1", "cancelled 2"]
+    with the keyboard and those above it. A view that is not in the window does not get the keyboard."""
+    assert gui_test("kept", "wait:100;key:escape;wait:50;key:cmd+.;wait:50") == [
+        "the block: 245", "first 1", "cancelled 1", "cancelled 2", "it has the keyboard still: 0"]
+
+
+@pytest.mark.skipif(not HAVE_PIL, reason="needs Pillow")
+def test_gui_pages():
+    """A page put into a window that is on the screen is on view once it has its constraints and its size; Escape that nobody takes,
+    here in a text field, asks a panel to close, and one without a close button stays."""
+    lines = gui_test("pages", "wait:300;key:escape;wait:50")
+    assert lines[:2] == ["will appear", "added"] and lines[-2:] == ["escaped", "there still: 1"]
+    assert lines.count("on view 300") == 1 and lines.index("laid out 300") < lines.index("on view 300")
 
 
 @pytest.mark.skipif(not HAVE_PIL, reason="needs Pillow")
@@ -1671,6 +1681,16 @@ def test_swiftui_program():
     before, after = [re.findall(r"^  .* '(.*)'$", part, re.M) for part in r.stderr.decode().split("[gui] texts")[1:]]
     assert before == ["Hello from SwiftUI", "Pressed 0 times", "More", "Less"]
     assert after == ["Hello from SwiftUI", "Pressed 2 times", "More", "Less"]
+
+
+@needs_unicorn
+def test_swiftui_borders():
+    """The borders of shapes, in the form that programs for older systems were compiled for."""
+    r = run_mac(DATA / "swift" / "Borders")
+    assert r.returncode == 0, r.stderr.decode()
+    assert r.stdout.decode().splitlines() == [
+        "content _Inset(amount: 1.5) red 3.0 10.0 [] true", "plain _Inset(amount: 2.5) ForegroundStyle() 5.0 10.0 [] false",
+        "rounded _Inset(base: SwiftUI.RoundedRectangle(cornerSize: (9.0, 9.0), style: SwiftUI.RoundedCornerStyle.continuous), amount: 4.0) blue 8.0 10.0 [] false"]
 
 
 @needs_unicorn

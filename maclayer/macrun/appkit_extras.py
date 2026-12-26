@@ -2451,6 +2451,8 @@ def _window_make_first(R, obj, sel):
     s = session(R, obj)
     if s is not None and new == s.obj:
         new = old                           # the field editor stands for its field
+    if new and new != obj and R.is_kind(new, "NSView") and view(R, new).window != obj:
+        new = 0                             # (a view that is not in the window, or no longer: nobody then has the keyboard but the window)
     if old == new:
         return R.ret(1)
     if old and old != obj and R.responds(old, "resignFirstResponder"):

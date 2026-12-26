@@ -948,6 +948,7 @@ def make(crates: Path, names: Tuple[str, ...], notes: Optional[Path] = None) -> 
             (folder / f"{n}.apinotes").write_text(text, "utf-8")
             w.k.noted = set(re.findall(r"^- Name: (\w+)", text, re.M))
         text = w.write()
+        text = re.sub(r"(auxiliaryTop(?:Left|Right)Area);", r"\1 __attribute__((swift_private));", text)      # (AppKit.swift has these)
         (folder / f"{n}Generated.h").write_text("".join(map(constant, text.splitlines(True))), "utf-8")
         print(f"{n}: {len(text.splitlines())} lines, {w.skipped} methods left out")
     for t, n in sorted(world.unknown.items(), key=lambda x: -x[1])[:20]:

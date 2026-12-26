@@ -1911,11 +1911,17 @@ static int tiles;
 @implementation Chained
 - (BOOL)acceptsFirstResponder { return YES; }
 @end
+@interface Kept : NSObject
+- (void)gone;
+@end
 @interface Above : NSView { @public int cancelled; } @end
 @implementation Above
-- (void)cancelOperation:(id)x { cancelled++; say(@"cancelled %d", cancelled); }
+- (void)cancelOperation:(id)x {
+    cancelled++;
+    say(@"cancelled %d", cancelled);
+    if (cancelled == 2) [(Kept *)NSApp.delegate gone];
+}
 @end
-@interface Kept : NSObject @end
 @implementation Kept { Above *above; }
 __attribute__((noinline)) static void give(NSWindow *w, int n) {
     int many[4] = {n, n + 1, n + 2, n + 3};
@@ -1936,6 +1942,58 @@ __attribute__((noinline)) static int scribble(int n) {
     [above addSubview:inside];
     [root addSubview:above];
     say(@"first %d", [win makeFirstResponder:inside]);
+}
+- (void)gone {
+    NSView *inside = above.subviews[0];
+    [inside removeFromSuperview];
+    [win makeFirstResponder:inside];                                    /* (too late) */
+    say(@"it has the keyboard still: %d", win.firstResponder == (id)inside);
+}
+@end
+
+// ---------------------------------------------------------------- pages: pages that come into a panel, and Escape in it
+@interface NSViewController (Coming)
+- (void)viewWillAppear;
+- (void)viewDidLayout;
+- (void)viewDidAppear;
+@end
+@interface NSPanel : NSWindow @end
+@interface NSWindow (Closing)
+- (void)performClose:(id)x;
+@property (readonly) BOOL isVisible;
+@end
+@interface PageOne : NSViewController @end
+@implementation PageOne
+- (void)loadView { self.view = [[NSView alloc] initWithFrame:NSMakeRect(0, 0, 0, 0)]; }
+- (void)viewWillAppear { [super viewWillAppear]; say(@"will appear"); }
+- (void)viewDidLayout { [super viewDidLayout]; say(@"laid out %g", self.view.frame.size.width); }
+- (void)viewDidAppear { [super viewDidAppear]; say(@"on view %g", self.view.frame.size.width); }
+@end
+@interface Sheaf : NSPanel @end
+@implementation Sheaf
+- (void)performClose:(id)x { say(@"escaped"); [super performClose:x]; say(@"there still: %d", self.isVisible); }
+@end
+@interface Pages : NSObject @end
+@implementation Pages { Sheaf *panel; PageOne *leaf; NSTextField *field; }
+- (void)start { [self performSelector:@selector(open) withObject:nil afterDelay:0.02]; }
+- (void)open {
+    panel = [[Sheaf alloc] initWithContentRect:NSMakeRect(0, 0, 300, 200) styleMask:1 backing:2 defer:NO];   /* (no close button) */
+    [panel makeKeyAndOrderFront:nil];
+    [self performSelector:@selector(turn) withObject:nil afterDelay:0.05];
+}
+- (void)turn {
+    leaf = [PageOne new];
+    NSView *all = panel.contentView, *v = leaf.view;
+    v.translatesAutoresizingMaskIntoConstraints = NO;
+    [all addSubview:v];
+    say(@"added");
+    [v.leadingAnchor constraintEqualToAnchor:all.leadingAnchor].active = YES;
+    [v.trailingAnchor constraintEqualToAnchor:all.trailingAnchor].active = YES;
+    [v.topAnchor constraintEqualToAnchor:all.topAnchor].active = YES;
+    [v.bottomAnchor constraintEqualToAnchor:all.bottomAnchor].active = YES;
+    field = [[NSTextField alloc] initWithFrame:NSMakeRect(10, 10, 100, 24)];
+    [v addSubview:field];
+    [panel makeFirstResponder:field];
 }
 @end
 
