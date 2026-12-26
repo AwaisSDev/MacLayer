@@ -942,6 +942,7 @@ def test_gui_bindings():
         "pref 'set'",
         "stack 100 110 220",
         "stack 155 165",
+        "stack 110 200 of 320",
         "now: rows 2 selected 1 name 'BobBo' () whole 'Yo, Bob' check 1 1",
         "model Zed, Ann 1",
         "now: rows 2 selected 1 name 'BobBo' () whole 'Yo, BobBo' check 1 1",
@@ -1308,11 +1309,11 @@ def test_gui_text_view():
     assert out[:6] == ["font kept, length 89, container 345", "line 0 at 0+40", "line 1 at 40+32", "line 2 at 72+12",
                        "line 3 at 84+5", "begin"]
     first = "The quick brown fox jumps over the lazy dog, and then it does so again."
-    then = "A" + first[3:]                                   # (Escape writes A for The, after it was not allowed to write #)
-    more = then.replace("dog, ", "dog, dog, ")
+    then = "Thy" + first[3:]                                 # (Escape writes that for The, after it was not allowed to write #)
+    more = then.replace("lazy", "lazy lazy")
     assert out[6:] == [x for a, b in (("2+0 changes 2", "Hi" + first), ("0+0 changes 3", first), (0, "escape 1 1"),
-                                      ("38+5 changes 6", then), ("48+0 changes 9", more), ("47+1 changes 9", more),
-                                      ("1+54 changes 9", more))
+                                      ("35+5 changes 6", then), ("45+0 changes 9", more), ("44+1 changes 9", more),
+                                      ("1+51 changes 9", more))
                        for x in ([f'{a} "{b}', "Second line", 'Third"'] if a else [b])]
 
 
@@ -1334,6 +1335,14 @@ def test_gui_scroll_views():
     assert out[:7] == ["content 283x183 knob 0.183", "at 0,367 283x183 bar 0.45", "at 40,817 283x183 bar 1.00",
                        "at 0,0 283x183 bar 0.00", "hit 29,19", "at 0,48 283x183 bar 0.06", "hit 29,67"]
     assert out[-1] == "at 0,267 283x183 bar 0.33"
+
+
+def test_gui_scroll_insets():
+    """A document can be scrolled out from under what covers a scroll view's edges; bars keep clear of it, and tables and texts fit."""
+    assert gui_test("insets", "wait:100") == [
+        "starts from -30, bar 30..160 1", "down from 190, bar 30..160 1", "up from 170, bar 30..160 1", "end from 840, bar 30..160 1",
+        "bar at 1, knob 0.13", "beginning from -10, bar 10..160 1", "short from -30, bar 0..100 0", "longer from -30, bar 30..160 1",
+        "table 300x107", "text 276 wide from -12,-12"]
 
 
 @pytest.mark.skipif(not HAVE_PIL, reason="needs Pillow")

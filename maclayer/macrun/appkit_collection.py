@@ -515,8 +515,10 @@ def _clip(R: Runtime, obj: int):
 
 
 def _room(R: Runtime, obj: int) -> Tuple[float, float]:
+    from .appkit_scroll import room
+
     clip = _clip(R, obj)
-    return (clip or view(R, obj)).frame[2:]
+    return room(R, clip.obj) if clip else view(R, obj).frame[2:]
 
 
 def changed(R: Runtime, obj: int) -> None:
@@ -549,7 +551,7 @@ def prepare(R: Runtime, obj: int) -> None:
     w, h = _sizes(R, layout, "collectionViewContentSize")[:2]
     clip = _clip(R, obj)
     if clip is not None:
-        size = max(w, clip.frame[2]), max(h, clip.frame[3])
+        size = tuple(map(max, (w, h), room))
         if any(abs(a - b) > 0.01 for a, b in zip(size, view(R, obj).frame[2:])):
             R.send(obj, "setFrameSize:", fargs=size)
             from .appkit_scroll import _content_changed
@@ -1194,14 +1196,16 @@ def scroll_to(R: Runtime, obj: int, at: tuple, where: int) -> None:
     if not where & 0x3F:
         R.send(obj, "scrollRectToVisible:", fargs=(x, y, w, h))
         return
-    cw, ch = clip.frame[2:]
-    ox, oy = clip.origin
+    from .appkit_scroll import insets, room
+
+    (cw, ch), (left, low) = room(R, clip.obj), insets(R, clip.obj)[:2]
+    ox, oy = clip.origin[0] + left, clip.origin[1] + low
     if where & 7:
         oy = y if where & 1 else y - (ch - h) / 2 if where & 2 else y + h - ch
     if where & 0x38:
         ox = x if where & 8 else x - (cw - w) / 2 if where & 16 else x + w - cw
     _x, _y, vw, vh = view(R, obj).frame
-    R.send(obj, "scrollPoint:", fargs=(max(0.0, min(ox, vw - cw)), max(0.0, min(oy, vh - ch))))
+    R.send(obj, "scrollPoint:", fargs=(max(0.0, min(ox, vw - cw)) - left, max(0.0, min(oy, vh - ch)) - low))
 
 
 @method("NSCollectionView", "mouseDown:")

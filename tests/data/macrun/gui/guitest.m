@@ -136,6 +136,58 @@ static NSTextField *field(CGFloat y, NSString *text, id delegate) {
 }
 @end
 
+// ---------------------------------------------------------------- insets: what bars over a scroll view's edges leave free
+@interface NSScrollView (Insets)
+@property NSEdgeInsets contentInsets;
+@property BOOL automaticallyAdjustsContentInsets;
+@end
+@interface Insets : NSObject @end
+@implementation Insets
+static NSScrollView *inset(NSView *document) {
+    NSScrollView *s = [[NSScrollView alloc] initWithFrame:NSMakeRect(20, 20, 300, 200)];
+    s.hasVerticalScroller = s.autohidesScrollers = YES;
+    s.automaticallyAdjustsContentInsets = NO;
+    s.contentInsets = (NSEdgeInsets){30, 0, 40, 0};
+    s.documentView = document;
+    [root addSubview:s];
+    return s;
+}
+static void seen(NSString *what, NSScrollView *s) {
+    say(@"%@ from %g, bar %g..%g %d", what, s.contentView.bounds.origin.y, s.verticalScroller.frame.origin.y,
+        s.verticalScroller.frame.origin.y + s.verticalScroller.frame.size.height, !s.verticalScroller.isHidden);
+}
+- (void)start {
+    NSScrollView *s = inset([[Big alloc] initWithFrame:NSMakeRect(0, 0, 200, 1000)]);
+    seen(@"starts", s);
+    [s.documentView scrollRectToVisible:NSMakeRect(0, 300, 10, 50)];
+    seen(@"down", s);
+    [s.documentView scrollRectToVisible:NSMakeRect(0, 200, 10, 50)];
+    seen(@"up", s);
+    [s.documentView scrollPoint:NSMakePoint(0, 5000)];
+    seen(@"end", s);
+    say(@"bar at %g, knob %g", s.verticalScroller.doubleValue, s.verticalScroller.knobProportion);
+    [s.documentView scrollPoint:NSMakePoint(0, -5000)];
+    s.contentInsets = (NSEdgeInsets){10, 0, 40, 0};
+    seen(@"beginning", s);
+    seen(@"short", inset([[Big alloc] initWithFrame:NSMakeRect(0, 0, 200, 130)]));
+    seen(@"longer", inset([[Big alloc] initWithFrame:NSMakeRect(0, 0, 200, 131)]));
+    NSTableView *t = [[NSTableView alloc] initWithFrame:NSMakeRect(0, 0, 100, 100)];
+    s = inset(t);
+    say(@"table %gx%g", t.frame.size.width, t.frame.size.height);
+    NSTextView *text = [[NSTextView alloc] initWithFrame:NSMakeRect(0, 0, 300, 50)];
+    text.autoresizingMask = 2;
+    text.verticallyResizable = YES;
+    text.string = @"text";
+    s = inset(text);
+    s.contentInsets = (NSEdgeInsets){12, 12, 12, 12};
+    [self performSelector:@selector(look:) withObject:s afterDelay:0.05];
+}
+- (void)look:(NSScrollView *)s {
+    NSView *text = s.documentView;
+    say(@"text %g wide from %g,%g", text.frame.size.width, s.contentView.bounds.origin.x, s.contentView.bounds.origin.y);
+}
+@end
+
 // ---------------------------------------------------------------- table: view-based, sorting, selection, reuse
 static NSTableColumn *column(NSString *name, CGFloat width) {
     NSTableColumn *c = [[NSTableColumn alloc] initWithIdentifier:name];
@@ -384,7 +436,7 @@ static Node *node(NSString *name, NSArray *children) {
 }
 - (BOOL)textView:(NSTextView *)t doCommandBySelector:(SEL)s {
     if (s != @selector(cancelOperation:)) return NO;
-    NSAttributedString *no = [[NSAttributedString alloc] initWithString:@"#"], *yes = [[NSAttributedString alloc] initWithString:@"A"];
+    NSAttributedString *no = [[NSAttributedString alloc] initWithString:@"#"], *yes = [[NSAttributedString alloc] initWithString:@"Thy"];
     BOOL refused = ![t performValidatedReplacementInRange:NSMakeRange(0, 3) withAttributedString:no];
     say(@"escape %d %d", refused, [t performValidatedReplacementInRange:NSMakeRange(0, 3) withAttributedString:yes]);
     t.selectedRange = NSMakeRange(0, 0);
@@ -961,6 +1013,9 @@ static Member *person(NSString *first, NSString *last, BOOL member) {
     b.hidden = YES;
     [root layoutSubtreeIfNeeded];
     say(@"stack %g %g", a.frame.size.width, c.frame.origin.x);
+    [c.widthAnchor constraintGreaterThanOrEqualToConstant:200].active = YES;               // (equal as far as there is room)
+    [root layoutSubtreeIfNeeded];
+    say(@"stack %g %g of %g", a.frame.size.width, c.frame.size.width, stack.frame.size.width);
 }
 - (void)about:(id)s { [self show:@"now"]; say(@"model %@ %d", [_people[0] full], [_people[0] member]); }
 @end

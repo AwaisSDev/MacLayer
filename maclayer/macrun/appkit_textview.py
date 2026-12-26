@@ -242,6 +242,8 @@ class TextEditor(Editor):
     # ---- the view's size
     def fit(self) -> None:
         """Make the view as large as its text needs."""
+        from .appkit_scroll import room
+
         self.stale = False
         if self.fitting or not self.container:
             return
@@ -250,7 +252,10 @@ class TextEditor(Editor):
             R, v = self.R, view(self.R, self.obj)
             x, y, w, h = v.frame
             up = v.superview
-            clip = view(R, up).frame[2:] if up and R.is_kind(up, "NSClipView") else (0.0, 0.0)
+            clip, beside = (0.0, 0.0), 0.0
+            if up and R.is_kind(up, "NSClipView"):
+                clip = room(R, up)
+                beside = view(R, up).frame[2] - clip[0]
             if not self.grows_down and not self.grows_across:
                 return
             across, down = settled(R, self.obj)
@@ -258,6 +263,8 @@ class TextEditor(Editor):
             nw, nh = w, h
             if self.grows_across and not across:
                 nw = max(self.least[0], clip[0], min(self.most[0], used[0] + 2 * self.inset[0]))
+            elif beside and not across and v.autoresizing & 2:
+                nw = clip[0]                               # (between the scroll view's insets)
             if self.grows_down and not down:
                 nh = max(self.least[1], clip[1], min(self.most[1], used[1] + 2 * self.inset[1]))
             if (nw, nh) != (w, h):

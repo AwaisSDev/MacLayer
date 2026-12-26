@@ -178,7 +178,7 @@ def stack_constraints(R: Runtime, kiwi, solver, var, sv) -> None:
         add(start(b) == start(a) + size(a) + gap(v), "required")
     if st.distribution == FILL_EQUALLY:
         for vv in vars_[1:]:
-            add(size(vv) == size(vars_[0]), "required")
+            add(size(vv) == size(vars_[0]), 900.0)         # (as far as there is room: less than what is around it)
     elif st.distribution == FILL_PROPORTIONALLY:
         from .autolayout import intrinsic_size
 

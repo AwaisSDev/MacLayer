@@ -227,11 +227,13 @@ def _clip(R: Runtime, obj: int):
 
 def fit(R: Runtime, obj: int) -> None:
     """The table is as large as its rows and columns, and at least fills its clip view."""
+    from .appkit_scroll import room
+
     t, v, clip = table(R, obj), view(R, obj), _clip(R, obj)
     if clip is None:
         return
     w, h = natural_size(R, obj)
-    size = max(w, clip.frame[2]), max(h, clip.frame[3])
+    size = tuple(map(max, (w, h), room(R, clip.obj)))
     if size != tuple(v.frame[2:]):
         R.send(obj, "setFrameSize:", fargs=size)
     if t.header:
@@ -242,12 +244,14 @@ def fit(R: Runtime, obj: int) -> None:
 
 def resize_columns(R: Runtime, obj: int, style: Optional[int] = None) -> None:
     """Give the clip view's spare width to columns, by the table's autoresizing style."""
+    from .appkit_scroll import room
+
     t, clip = table(R, obj), _clip(R, obj)
     style = t.column_style if style is None else style
     cols = [c for c in t.columns if not bag_value(R, c, "hidden") & 0xFF]
     if clip is None or not cols or style == 0:
         return
-    spare = clip.frame[2] - natural_size(R, obj)[0]
+    spare = room(R, clip.obj)[0] - natural_size(R, obj)[0]
     if abs(spare) < 0.5:
         return
     able = [c for c in cols if bag_value(R, c, "resizingMask", 3) & 1]

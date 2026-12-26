@@ -132,6 +132,7 @@ def _set_clip(R: Runtime, obj: int, st: ScrollState, clip: int) -> None:
         R.send(old, "removeFromSuperview")
     if clip:
         clip_state(R, clip)
+        set_insets(R, clip, st.insets)
         if view(R, clip).superview != obj:
             R.send(obj, "addSubview:", clip, cls=R.host("NSView"))
 
@@ -212,6 +213,9 @@ def _scroll_answers(R, obj, sel):
 def _scroll_scroller(R, obj, sel):
     st = scroll_state(R, obj)
     which = sel[:-len("Scroller")]
+    if getattr(st, "has_" + which) and not getattr(st, which):
+        _bar(R, obj, st, which)
+        tile(R, obj)                                       # (one that hides itself is hidden)
     R.ret(_bar(R, obj, st, which) if getattr(st, "has_" + which) else getattr(st, which))
 
 
@@ -223,7 +227,24 @@ def _scroll_set_scroller(R, obj, sel):
 
 @method("NSScrollView", "setContentInsets:")
 def _scroll_set_insets(R, obj, sel):
-    scroll_state(R, obj).insets = tuple(R.d(i) for i in range(4))
+    st = scroll_state(R, obj)
+    new = tuple(R.d(i) for i in range(4))
+    if new == st.insets:
+        return
+    st.insets = new
+    if st.clip:
+        set_insets(R, st.clip, new)
+    R.send(obj, "tile")
+
+
+@method("NSClipView", "setContentInsets:")
+def _clip_set_insets(R, obj, sel):
+    set_insets(R, obj, tuple(R.d(i) for i in range(4)))
+
+
+@method("NSClipView", "contentInsets")
+def _clip_insets(R, obj, sel):
+    R.ret_d(*R.state.get(("clip-insets", obj), (0.0,) * 4))
 
 
 @method("NSScrollView", "contentInsets")
@@ -288,24 +309,27 @@ def tile(R: Runtime, obj: int) -> None:
         dw, dh = view(R, doc).frame[2:] if doc else (0.0, 0.0)
         show_v, show_h = st.has_vertical, st.has_horizontal
         if st.autohides:
+            left, low, right, high = insets(R, st.clip)
+            dw, dh = dw + left + right, dh + low + high
             tables = doc and R.is_kind(doc, "NSTableView")
             if tables:                                  # a table fills its clip view: ask for its real size
                 from .appkit_table import natural_size
 
-                dw, dh = natural_size(R, doc)
+                dw, dh = (a + b for a, b in zip(natural_size(R, doc), (left + right, low + high)))
             elif doc and R.is_kind(doc, "NSCollectionView"):
                 from .appkit_collection import natural_size as natural
 
-                dw, dh = natural(R, doc)
+                dw, dh = (a + b for a, b in zip(natural(R, doc), (left + right, low + high)))
             show_v = st.has_vertical and dh > h - top + 0.5
             show_h = st.has_horizontal and dw > w - (BAR if show_v else 0) + 0.5
             show_v = st.has_vertical and dh > h - top - (BAR if show_h else 0) + 0.5
         cw, ch = w - (BAR if show_v else 0), h - top - (BAR if show_h else 0)
+        over, beside, under, _right = st.insets            # (what lies over the edges leaves the bars and the heading free)
         if top:
-            _place_header(R, obj, st, doc, (x, y, cw, top))
+            _place_header(R, obj, st, doc, (x, y + over, cw, top))
         R.send(st.clip, "setFrame:", fargs=(x, y + top, max(0.0, cw), max(0.0, ch)))
-        for which, shown, frame in (("vertical", show_v, (x + cw, y + top, BAR, ch)),
-                                    ("horizontal", show_h, (x, y + top + ch, cw, BAR))):
+        for which, shown, frame in (("vertical", show_v, (x + cw, y + top + over, BAR, max(0.0, ch - over - under))),
+                                    ("horizontal", show_h, (x + beside, y + top + ch, max(0.0, cw - beside - _right), BAR))):
             if not shown and not getattr(st, which):
                 continue
             bar = _bar(R, obj, st, which)
@@ -348,8 +372,9 @@ def _scroll_reflect(R, obj, sel):
         return
     cv = view(R, clip)
     x, y, dw, dh = _document_rect(R, clip)
-    for which, at, total, shown, low in (("vertical", cv.origin[1], dh, cv.frame[3], y),
-                                         ("horizontal", cv.origin[0], dw, cv.frame[2], x)):
+    left, low, right, high = insets(R, clip)
+    for which, at, total, shown, low in (("vertical", cv.origin[1] + low, dh, cv.frame[3] - low - high, y),
+                                         ("horizontal", cv.origin[0] + left, dw, cv.frame[2] - left - right, x)):
         bar = getattr(st, which)
         if not bar:
             continue
@@ -390,7 +415,7 @@ def _scroll_wheel(R, obj, sel):
 
 def _page(R: Runtime, st: ScrollState, pages: float = 0.0, lines: float = 0.0, across: bool = False) -> None:
     cv = view(R, st.clip)
-    size = cv.frame[2] if across else cv.frame[3]
+    size = room(R, st.clip)[0 if across else 1]
     by = pages * max(size * 0.5, size - 10.0) + lines * 16.0
     if across:
         return scroll_to(R, st.clip, cv.origin[0] + by, cv.origin[1])
@@ -409,8 +434,8 @@ def _scroll_command(R, obj, sel):
 def _scroll_ends(R, obj, sel):
     clip = scroll_state(R, obj).clip
     if clip:
-        cv, (_x, y, _w, h) = view(R, clip), _document_rect(R, clip)
-        scroll_to(R, clip, cv.origin[0], y if ("Beginning" in sel) == cv.flipped else y + h - cv.frame[3])
+        cv, far = view(R, clip), float("inf")
+        scroll_to(R, clip, cv.origin[0], _constrain(R, clip, 0.0, -far if ("Beginning" in sel) == cv.flipped else far)[1])
 
 
 @method("NSScrollView", "keyDown:")
@@ -435,11 +460,12 @@ def _scroll_do_scroller(R, obj, sel):
     across = bar == st.horizontal
     if part in (1, 3):
         return _page(R, st, pages=-1.0 if part == 1 else 1.0, across=across)
-    cv, (x, y, w, h) = view(R, st.clip), _document_rect(R, st.clip)
+    cv, far = view(R, st.clip), float("inf")
+    (x, y), (x1, y1) = _constrain(R, st.clip, -far, -far), _constrain(R, st.clip, far, far)
     t = view(R, bar).value
     if across:
-        return scroll_to(R, st.clip, x + t * (w - cv.frame[2]), cv.origin[1])
-    scroll_to(R, st.clip, cv.origin[0], y + (t if cv.flipped else 1 - t) * (h - cv.frame[3]))
+        return scroll_to(R, st.clip, x + t * (x1 - x), cv.origin[1])
+    scroll_to(R, st.clip, cv.origin[0], y + (t if cv.flipped else 1 - t) * (y1 - y))
 
 
 def _sizes(R: Runtime, sel: str, w: float, h: float, has_h: bool, has_v: bool, border: int, sign: int):
@@ -469,11 +495,37 @@ def clip_state(R: Runtime, obj: int) -> None:
         v.kind = "clip"
 
 
+def insets(R: Runtime, clip: int):
+    """How far the document can be scrolled away from a clip view's edges (contentInsets): left, at the low end of y, right, at the
+    high end."""
+    top, left, bottom, right = R.state.get(("clip-insets", clip), (0.0, 0.0, 0.0, 0.0))
+    return (left, top, right, bottom) if view(R, clip).flipped else (left, bottom, right, top)
+
+
+def room(R: Runtime, clip: int):
+    """The size inside of a clip view's insets."""
+    (w, h), (left, low, right, high) = view(R, clip).frame[2:], insets(R, clip)
+    return max(0.0, w - left - right), max(0.0, h - low - high)
+
+
+def set_insets(R: Runtime, clip: int, new) -> None:
+    """A document stays where it is seen from the edge."""
+    left, low, _right, _high = insets(R, clip)
+    if R.state.get(("clip-insets", clip), (0.0,) * 4) == new:
+        return
+    R.state[("clip-insets", clip)] = new
+    left, low = left - insets(R, clip)[0], low - insets(R, clip)[1]
+    x, y = view(R, clip).origin
+    if document(R, clip):
+        _content_changed(R, clip)
+        scroll_to(R, clip, x + left, y + low)
+
+
 def _document_rect(R: Runtime, clip: int):
     """The document's rectangle, at least as large as what shows."""
-    doc, cv = document(R, clip), view(R, clip)
+    doc, (cw, ch) = document(R, clip), room(R, clip)
     x, y, w, h = view(R, doc).frame if doc else (0.0, 0.0, 0.0, 0.0)
-    return x, y, max(w, cv.frame[2]), max(h, cv.frame[3])
+    return x, y, max(w, cw), max(h, ch)
 
 
 def _visible(R: Runtime, clip: int):
@@ -485,7 +537,8 @@ def _visible(R: Runtime, clip: int):
 def _constrain(R: Runtime, clip: int, x: float, y: float):
     dx, dy, dw, dh = _document_rect(R, clip)
     cw, ch = view(R, clip).frame[2:]
-    return max(dx, min(x, dx + dw - cw)), max(dy, min(y, dy + dh - ch))
+    left, low, right, high = insets(R, clip)
+    return max(dx - left, min(x, dx + dw + right - cw)), max(dy - low, min(y, dy + dh + high - ch))
 
 
 def scroll_to(R: Runtime, clip: int, x: float, y: float) -> None:
@@ -543,7 +596,9 @@ def _clip_set_document(R, obj, sel):
         if view(R, doc).superview != obj:
             R.send(obj, "addSubview:", doc, cls=R.host("NSView"))
     v.origin = view(R, doc).frame[:2] if doc else (0.0, 0.0)
-    if doc and not v.flipped:                            # an unflipped document starts out at its end on a Mac too
+    if doc and any(insets(R, obj)):
+        v.origin = _constrain(R, obj, -float("inf"), -float("inf") if v.flipped else v.origin[1])
+    elif doc and not v.flipped:                          # an unflipped document starts out at its end on a Mac too
         v.origin = _constrain(R, obj, *v.origin)
     _content_changed(R, obj)
 
@@ -696,8 +751,8 @@ def scroll_rect(R: Runtime, obj: int, rect) -> bool:
         if start + length > at + size:
             return start if length > size else start + length - size
         return at
-    before = cv.origin
-    scroll_to(R, clip, nearest(cv.origin[0], cv.frame[2], x, w), nearest(cv.origin[1], cv.frame[3], y, h))
+    before, (cw, ch), (left, low, _right, _high) = cv.origin, room(R, clip), insets(R, clip)
+    scroll_to(R, clip, nearest(cv.origin[0] + left, cw, x, w) - left, nearest(cv.origin[1] + low, ch, y, h) - low)
     return cv.origin != before
 
 
