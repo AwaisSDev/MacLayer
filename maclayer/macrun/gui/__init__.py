@@ -92,6 +92,33 @@ class Backend:
         sys.stderr.write("[gui] status menu: " + " | ".join(
             appkit._item(self.R, i).title for i in appkit._menu(self.R, menu).items) + "\n")
 
+    # ---------------------------------------------------------------- the other programs (others.py)
+    program_behind = None                                  # what a script says is there (behind:Notepad)
+
+    def other_program(self):
+        """The program that would be in front if this one were not there, or None."""
+        return self.program_behind
+
+    def has_keyboard(self) -> bool:
+        """Whether keys go to a window of this program's."""
+        from ..appkit import key_window
+
+        return bool(key_window(self.R)) or self.other_program() is None
+
+    def press_elsewhere(self, event: dict) -> bool:
+        """A key event for the program in front, which is not this one. False: it cannot be sent."""
+        from .others import presses
+
+        other = self.other_program()
+        if other is None:
+            return False
+        for vk, char, down in presses(event, lambda code: code + 1):           # (no keyboard here: the Mac's key codes, from 1)
+            sys.stderr.write(f"[gui] {other.name}: {'press' if down else 'let go'} {chr(char) if char else hex(vk)}\n")
+        return True
+
+    def activate_program(self, program) -> bool:
+        return True
+
     # ---------------------------------------------------------------- keys for this program whoever is in front
     def listen_for_key(self, ref: int, code: int, modifiers: int, used: Callable) -> bool:
         """used(up=False) is called for each press of a Mac key code with Carbon's modifiers, used(up=True) for the
@@ -481,6 +508,10 @@ class Backend:
             flags = sum({"cmd": ev.COMMAND, "shift": ev.SHIFT, "alt": ev.OPTION, "ctrl": ev.CONTROL}[m] for m in mods)
             ev.key(R, self.front_window(), name, flags)
             ev.events(R).flags = 0           # and lets go of them
+        elif cmd == "behind":       # behind:Notepad  another program is there, in front while no window of this one is
+            from .others import Program
+
+            self.program_behind = Program(4242, arg, "/c/Programs/" + arg + ".exe") if arg else None
         elif cmd == "hotkey":       # hotkey:cmd+space  a key the program asked to hear of from anywhere
             self.press_hot_key(arg)
         elif cmd == "keys":         # types text through key events

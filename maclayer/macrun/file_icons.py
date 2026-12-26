@@ -156,6 +156,12 @@ def _programs_own(host: str) -> Optional[ImageState]:
     return None
 
 
+def _windows_own(host: str) -> Optional[Pixels]:
+    from .gui.others import icon
+
+    return icon(host, SIDE) if os.name == "nt" else None
+
+
 def _icon(R: Runtime, key, make) -> int:
     kept: Dict = R.data_cells.setdefault("file-icons", {})
     if key not in kept:
@@ -186,6 +192,8 @@ def for_file(R: Runtime, path: str) -> int:
         return _icon(R, ("program", host), lambda: _programs_own(host) or program())
     if os.path.isdir(host) and (not extension or extension.lower() not in ("rtfd", "bundle", "plugin", "framework", "pkg")):
         return _icon(R, "drive", drive) if path in ("/", "") else _icon(R, "folder", folder)
+    if extension.lower() == "exe":
+        return _icon(R, ("program", host), lambda: _windows_own(host) or program())
     if os.path.isfile(host) and not extension and os.name != "nt" and os.access(host, os.X_OK):
         return _icon(R, "command", command)
     return for_extension(R, extension)

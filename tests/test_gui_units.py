@@ -1,10 +1,13 @@
-"""Small parts of the window drawing that need no program: who gets which pixels and how much room."""
+"""Small parts of the window drawing that need no program: who gets which pixels and how much room; keys for other programs."""
+
+import os
 
 import pytest
 
 from maclayer.macrun.appkit_controls import segment_widths
 from maclayer.macrun.autolayout import parse_visual_format
 from maclayer.macrun.corelocation import Place, distance
+from maclayer.macrun.gui import others
 from maclayer.macrun.gui.draw import bezel, pixels
 
 
@@ -28,6 +31,30 @@ def test_segments_share_their_room():
     assert wide == [29, 99] and sum(wide) == 128
     assert segment_widths(Ruler(), segs("a", "bbbbbbbb"), None, 128, equal=True) == [64, 64]
     assert segment_widths(Ruler(), segs("a", "b", width=30), None, 128) == [30, 30]
+
+
+def test_keys_for_other_programs():
+    """Command is Ctrl there and is held around the key; a text a program types goes as it is; a modifier key alone; no mouse."""
+    def keys(**event):
+        return others.presses(event, {9: 0x56, 124: 0x27}.get)
+    down, up, flags, command, shift = 10, 11, 12, 1 << 20, 1 << 17
+    assert keys(type=down, keycode=9, flags=command) == [(0x11, 0, True), (0x56, 0, True)]
+    assert keys(type=up, keycode=9, flags=command) == [(0x56, 0, False), (0x11, 0, False)]
+    assert keys(type=up, keycode=124, flags=command | shift) == [(0x27, 0, False), (0x10, 0, False), (0x11, 0, False)]
+    assert keys(type=down, keycode=0, chars="\u00e9\U0001F600", **{"own text": True}) == [(0, 0xE9, True), (0, 0xD83D, True), (0, 0xDE00, True)]
+    assert keys(type=flags, keycode=55, flags=command) == [(0x11, 0, True)] and keys(type=flags, keycode=55) == [(0x11, 0, False)]
+    assert keys(type=down, keycode=3) == [] and keys(type=1) == []
+
+
+@pytest.mark.skipif(os.name != "nt", reason="needs Windows' windows")
+def test_the_program_in_front():
+    there = others.behind()
+    assert there is None or there.pid not in (0, os.getpid()) and there.name and there.window
+    assert others.owner(others.front_window()) >= 0
+    notepad = os.path.join(os.environ["SystemRoot"], "System32", "notepad.exe")
+    width, height, data = others.icon(notepad, 64)
+    assert (width, height, len(data)) == (64, 64, 64 * 64 * 4) and any(data)
+    assert others._described(notepad)
 
 
 def test_visual_format_gaps():

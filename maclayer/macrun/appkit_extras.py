@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import io
 import os
+import re
 import struct
 import sys
 from typing import List, Optional, Tuple
@@ -20,7 +21,7 @@ from .appkit import ViewState, app_state, gui, rect_args, view
 from .fonts import font as _font_state, font_size as _font_size, is_monospaced
 from .foundation import new_array, new_string, py_str
 from .foundation_collections import _cls_new, _new
-from .libsystem import libc
+from .libsystem import guest_path_str, libc
 from .objc import _HOST_CLASSES, Runtime, call_block, classmethod_, host_class, message_fallback, method
 from . import shades
 from .shades import Shade, grey, shade
@@ -1672,7 +1673,14 @@ def _ws_app_url(R, obj, sel):
 
 @_new("NSWorkspace", "frontmostApplication", "menuBarOwningApplication")
 def _ws_front(R, obj, sel):
-    R.ret(_current_app(R))
+    """This program, or the one of Windows that is in front of it; also while a panel of this one's has the keyboard and leaves the
+    other program active (NSWindowStyleMaskNonactivatingPanel)."""
+    other = gui(R).other_program()
+    if other is not None and gui(R).has_keyboard():
+        key = appkit.key_window(R)
+        if not key or not appkit.window(R, key).style & 0x80:
+            other = None
+    R.ret(_current_app(R) if other is None else _other_app(R, other))
 
 
 @_new("NSWorkspace", "runningApplications")
@@ -1715,6 +1723,15 @@ def _current_app(R: Runtime) -> int:
     return app
 
 
+def _other_app(R: Runtime, program) -> int:
+    """The NSRunningApplication for a program of Windows."""
+    obj = R.state.get(("program", program.pid))
+    if obj is None:
+        obj = R.state[("program", program.pid)] = R.alloc(R.host("NSRunningApplication"))
+    R.state[("other-program", obj)] = program
+    return obj
+
+
 @_cls_new("NSRunningApplication", "runningApplicationsWithBundleIdentifier:")
 def _ra_with_id(R, cls, sel):
     from .foundation import info_plist
@@ -1725,7 +1742,9 @@ def _ra_with_id(R, cls, sel):
 
 @_cls_new("NSRunningApplication", "runningApplicationWithProcessIdentifier:")
 def _ra_with_pid(R, cls, sel):
-    R.ret(_current_app(R) if R.x(2) & 0xFFFFFFFF == os.getpid() else 0)
+    pid = R.x(2) & 0xFFFFFFFF
+    other = gui(R).other_program() if pid != os.getpid() else None
+    R.ret(_current_app(R) if pid == os.getpid() else _other_app(R, other) if other is not None and other.pid == pid else 0)
 
 
 @_cls_new("NSRunningApplication", "terminateAutomaticallyTerminableApplications")
@@ -1737,6 +1756,10 @@ def _ra_terminate_all(R, cls, sel):
 def _ra_info(R, obj, sel):
     from .foundation import info_plist
 
+    other = R.state.get(("other-program", obj))
+    if other is not None:                                  # (programs remember others by this)
+        stem = "".join(c for c in os.path.splitext(re.split(r"[\\/]", other.path)[-1])[0].lower() if c.isalnum() or c == "-")
+        return R.ret(new_string(R, other.name if sel == "localizedName" else "windows." + (stem or "program")))
     info = info_plist(R)
     v = info.get("CFBundleIdentifier") if sel == "bundleIdentifier" else (
         info.get("CFBundleDisplayName") or info.get("CFBundleName") or info.get("CFBundleExecutable"))
@@ -1745,17 +1768,27 @@ def _ra_info(R, obj, sel):
 
 @_new("NSRunningApplication", "processIdentifier")
 def _ra_pid(R, obj, sel):
-    R.ret(os.getpid())
+    other = R.state.get(("other-program", obj))
+    R.ret(os.getpid() if other is None else other.pid)
 
 
 @_new("NSRunningApplication", "bundleURL", "executableURL")
 def _ra_urls(R, obj, sel):
+    other = R.state.get(("other-program", obj))
+    if other is not None:
+        from .foundation_extras import file_url, new_url
+
+        return R.ret(new_url(R, file_url(guest_path_str(other.path), False)) if other.path else 0)
     bundle = R.send(R.host("NSBundle").addr, "mainBundle")
     R.ret(R.send(bundle, "bundleURL" if sel == "bundleURL" else "executableURL"))
 
 
 @_new("NSRunningApplication", "icon")
 def _ra_icon(R, obj, sel):
+    other = R.state.get(("other-program", obj))
+    if other is not None:
+        workspace = R.send(R.host("NSWorkspace").addr, "sharedWorkspace")
+        return R.ret(R.send(workspace, "iconForFile:", new_string(R, guest_path_str(other.path))))
     R.ret(named_image(R, "NSApplicationIcon"))
 
 
@@ -1771,6 +1804,8 @@ def _ra_no(R, obj, sel):
 
 @_new("NSRunningApplication", "terminate", "forceTerminate", "hide", "unhide")
 def _ra_act(R, obj, sel):
+    if ("other-program", obj) in R.state:
+        return R.ret(0)                                    # (what a program of Windows does is not this one's to say)
     if sel in ("terminate", "forceTerminate") and obj == _current_app(R):
         appkit.terminate(R)
     R.ret(1)

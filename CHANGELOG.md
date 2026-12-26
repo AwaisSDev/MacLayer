@@ -32,6 +32,9 @@
   comes to the front leaves the keyboard to the window that has it.
   A window that is told to become the key window does not count as it before, and is seen only then: Raycast moves to the middle of the
   screen there.
+- Programs know which program of Windows is in front (`frontmostApplication`: its name, file and icon), also under a panel that leaves it
+  active. Keys a program presses while another one is in front go there, Command as Ctrl: "Paste to Notepad" of Raycast's clipboard history
+  pastes into Notepad. A launcher that hides gives the keyboard back.
 - On Windows, a window without a frame has no menu bar any more (its keys still work).
 - The insets of scroll views (`contentInsets`): documents scroll out from under what covers the edges, bars keep clear of it, and tables,
   collections and texts fit between them. Columns of a stack that are to be equally wide are so as far as there is room.

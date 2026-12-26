@@ -25,7 +25,7 @@ from typing import Callable, Dict, List, Optional
 from ..exceptions import guarded
 from ..graphics import outline
 from ..shades import DARK, LIGHT, is_dark, under
-from . import Backend, fontchoice
+from . import Backend, fontchoice, others
 from .draw import Shapes, pixels
 
 user32 = ctypes.WinDLL("user32", use_last_error=True)
@@ -901,7 +901,12 @@ class Win32Backend(Backend):
 
     def hide_window(self, w) -> None:
         if w.native is not None:
+            had = others.front_window() == w.native
             user32.ShowWindow(w.native, 0)
+            if had and not others.front_window():          # (nobody has the keyboard now: the program from before does)
+                behind = others.behind()
+                if behind is not None:
+                    others.to_front(behind)
 
     def close_window(self, w) -> None:
         if w.native is not None:
@@ -1662,6 +1667,24 @@ class Win32Backend(Backend):
         if self.error is not None:
             err, self.error = self.error, None
             raise err
+
+    # ---------------------------------------------------------------- the other programs
+    def other_program(self):
+        return self.program_behind or others.behind()
+
+    def has_keyboard(self) -> bool:
+        if self.program_behind:
+            return super().has_keyboard()
+        front = others.front_window()
+        return not front or others.owner(front) == os.getpid()
+
+    def press_elsewhere(self, event: dict) -> bool:
+        if self.program_behind:
+            return super().press_elsewhere(event)
+        return others.send(others.presses(event, lambda code: (hot_key(code, 0) or (0, 0))[1]))
+
+    def activate_program(self, program) -> bool:
+        return others.to_front(program) if program.window else True
 
     # ---------------------------------------------------------------- keys from anywhere
     def listen_for_key(self, ref, code, modifiers, used) -> bool:

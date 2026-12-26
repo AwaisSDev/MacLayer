@@ -1616,7 +1616,8 @@ def _running_app(R, cls, sel):
 
 @method("NSRunningApplication", "activateWithOptions:")
 def _running_activate(R, obj, sel):
-    R.ret(1)
+    other = R.state.get(("other-program", obj))
+    R.ret(1 if other is None or gui(R).activate_program(other) else 0)
 
 
 __all__ = ["app_state", "gui", "view", "window", "window_rect", "paint_view", "activate_control", "close_window",

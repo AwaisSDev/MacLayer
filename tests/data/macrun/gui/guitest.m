@@ -2897,6 +2897,63 @@ static NSString *shade(NSColor *c) { return [NSString stringWithFormat:@"%.2f", 
 }
 @end
 
+// ----------------------------------------------------------------------- another program in front: who it is, and keys for it
+@interface NSRunningApplication : NSObject
+@property (readonly) NSString *localizedName, *bundleIdentifier;
+@property (readonly) NSURL *executableURL;
+@property (readonly) int processIdentifier;
+@property (readonly) NSImage *icon;
++ (instancetype)currentApplication;
++ (instancetype)runningApplicationWithProcessIdentifier:(int)pid;
+- (BOOL)terminate;
+@end
+@interface NSWorkspace (Front)
+- (NSRunningApplication *)frontmostApplication;
+@end
+extern void CFRelease(const void *);
+extern void *CGEventCreateKeyboardEvent(void *source, unsigned short code, BOOL down);
+extern void CGEventSetFlags(void *event, unsigned long long flags);
+extern void CGEventKeyboardSetUnicodeString(void *event, unsigned long n, const unsigned short *text);
+extern void CGEventPost(unsigned tap, void *event);
+@interface Elsewhere : NSObject <NSApplicationDelegate> @end
+@implementation Elsewhere { NSWindow *panel; }
+- (void)start { [self performSelector:@selector(look) withObject:nil afterDelay:1]; }
+- (void)who:(NSString *)when {
+    NSRunningApplication *front = [[NSWorkspace sharedWorkspace] frontmostApplication];
+    BOOL own = front.processIdentifier == [NSRunningApplication currentApplication].processIdentifier;
+    say(@"%@: %@", when, own ? @"this one" : front.localizedName);
+    if (own) return;
+    say(@"%@ %@ %d %d %d", front.bundleIdentifier, front.executableURL.lastPathComponent, front.icon != nil, [front terminate],
+        [NSRunningApplication runningApplicationWithProcessIdentifier:front.processIdentifier] == front);
+}
+- (void)press:(int)code with:(unsigned long long)flags text:(NSString *)text {
+    for (int down = 1; down >= 0; down--) {
+        void *e = CGEventCreateKeyboardEvent(0, code, down);
+        CGEventSetFlags(e, flags);
+        unsigned short c = text ? text.UTF8String[0] : 0;
+        if (text) CGEventKeyboardSetUnicodeString(e, 1, &c);
+        CGEventPost(0, e);
+        CFRelease(e);
+    }
+}
+- (void)about:(id)sender { say(@"about, here"); }
+- (void)look {
+    [self who:@"window"];
+    [self press:34 with:1 << 20 text:nil];                  // Command-I: this program's own, as long as it has the keyboard
+    panel = [[objc_getClass("NSPanel") alloc] initWithContentRect:NSMakeRect(0, 0, 50, 50) styleMask:0x81 backing:2 defer:NO];
+    [panel makeKeyAndOrderFront:nil];
+    [self who:@"panel"];
+    [self performSelector:@selector(leave) withObject:nil afterDelay:0.3];
+}
+- (void)leave {
+    [(id)panel orderOut:nil];
+    [(id)win orderOut:nil];
+    [self who:@"nothing"];
+    [self press:9 with:1 << 20 | 1 << 17 text:nil];
+    [self press:0 with:0 text:@"e"];
+}
+@end
+
 int main(int argc, const char **argv) {
     NSApplication *app = [NSApplication sharedApplication];
     char name[32] = {0};

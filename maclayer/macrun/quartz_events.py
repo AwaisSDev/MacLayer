@@ -1,12 +1,13 @@
 """CGEvent: the window server's events, made from NSEvents or by the program, and event taps.
 
 A CGEvent carries the same information as the NSEvent it belongs to (appkit_events), with its location measured from
-the top left of the screen. Posting one puts it in this program's own queue: other programs' windows are Windows'
-business. A tap is created and can be switched on, and never sees events of other programs.
+the top left of the screen. Posting one puts it in this program's own queue, or, if it is a key and another program is in
+front, presses that key there (gui/others.py). A tap is created and can be switched on, and never sees events of other programs.
 """
 
 from __future__ import annotations
 
+import os
 import struct
 import time
 
@@ -206,12 +207,20 @@ def _set_text(L):
 
 @libc("CGEventPost", "CGEventPostToPid", "CGEventPostToPSN", "CGEventTapPostEvent")
 def _post(L):
-    from .appkit import app_state, window
+    from .appkit import app_state, gui, window
 
     R = L.m.objc
     info = _event(L, 1)
     if "type" not in info:
         return
+    if info["type"] in (KEY_DOWN, KEY_UP, FLAGS_CHANGED):
+        there = L.arg(0) & 0xFFFFFFFF if L.stub_kind == "CGEventPostToPid" else 0
+        if there != os.getpid() and (there or not gui(R).has_keyboard()):
+            other = gui(R).other_program()
+            if there and (other is None or other.pid != there):
+                return                                     # (only the program in front hears keys here)
+            if gui(R).press_elsewhere(info) or there:
+                return
     st = app_state(R)
     x, y = info.get("at", (0.0, 0.0))
     y = _screen_height(R) - y

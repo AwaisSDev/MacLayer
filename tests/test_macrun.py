@@ -876,11 +876,23 @@ def test_gui_menubar():
 
 
 @needs_unicorn
+@pytest.mark.skipif(not HAVE_PIL, reason="needs Pillow")
+def test_gui_another_program_in_front():
+    """Which program is in front, also under a panel that leaves it active; keys go there as soon as this one has no window."""
+    r = run_mac(DATA / "gui" / "guitest", "elsewhere", env={"MACLAYER_GUI": "image", "MACLAYER_GUI_SCRIPT": "behind:Notepad;wait:3000;quit"})
+    known = "windows.notepad Notepad.exe 1 0 1"
+    assert r.stdout.decode().splitlines() == ["window: this one", "about, here", "panel: Notepad", known, "nothing: Notepad", known]
+    assert re.findall(r"Notepad: (.*?)\r?$", r.stderr.decode(), re.M) == [
+        "press 0x11", "press 0x10", "press 0xa", "let go 0xa", "let go 0x10", "let go 0x11", "press e", "let go e"]
+
+
+@needs_unicorn
 @pytest.mark.skipif(os.name != "nt", reason="needs Windows' windows")
-@pytest.mark.parametrize("window", ["menubar", "fields", "shares", "launcher"])
+@pytest.mark.parametrize("window", ["menubar", "fields", "shares", "launcher", "elsewhere"])
 def test_gui_real_windows(window):
     """Every window with a frame has the menu bar, one without has not."""
-    r = run_mac(DATA / "gui" / "guitest", window, env={"MACLAYER_GUI_SCRIPT": "wait:500;dump;quit"})
+    r = run_mac(DATA / "gui" / "guitest", window, env={"MACLAYER_GUI_SCRIPT": "behind:Notepad;wait:3000;dump;quit" if window == "elsewhere" else
+                                                                "wait:500;dump;quit"})
     said = r.stderr.decode("utf-8", "replace")
     assert r.returncode == 0, said
     if window == "launcher":
