@@ -48,6 +48,7 @@ class Backend:
     def add_view(self, w, v): pass
     def remove_view(self, w, v): pass
     def update_view(self, w, v, layout=False): pass
+    def set_look(self, w, dark): pass                      # (its views are asked to be drawn again one by one)
     def set_menu(self, menu): pass
     def minimize_window(self, w): pass
     def focus(self, w, v): pass
@@ -204,6 +205,8 @@ class Backend:
         from ..coreanimation import begin_view, clip_view, end_view, layer_of
         from ..view_effects import Group, effects
         from ..visual_effect import draw_material, is_effect
+        from ..appearance import look_of
+        from .. import shades
 
         R = self.R
         # (every view begins on a whole pixel, as on a Mac: else thin lines would be spread over two, and hardly show)
@@ -251,6 +254,8 @@ class Backend:
             whole = all(abs(a - b) < 0.5 for a, b in zip(rect, seen))
             st = layer_of(R, v)
             p.push(rect[0], rect[1], None if whole and not v.custom_draw else seen)
+            before = shades.drawing_name()
+            shades.set_drawing(look_of(R, v))
             try:
                 if is_effect(R, v.obj):
                     draw_material(R, v, p)
@@ -259,6 +264,7 @@ class Backend:
                 if st is None or not R.state.get(("update-layer", v.obj)):
                     draw_mixing(R, v, p, lambda onto, v=v: draw_view(self, R, v, onto))
             finally:
+                shades.set_drawing(before)
                 p.pop()
             if st is not None:
                 open_layers.append((v, st, rect, clip_view(R, v, st, rect, p)))

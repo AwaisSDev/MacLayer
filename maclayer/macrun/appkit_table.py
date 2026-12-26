@@ -17,6 +17,7 @@ from .appkit_extras import APPKIT_MODULES, _color_rgba, bag_value, from_window
 from .foundation import method, new_array, new_string, post_notification, py_str
 from .foundation_collections import _indexes, new_dictionary, new_index_set
 from .objc import Runtime, call_block, host_class
+from .shades import grey, shade
 
 APPKIT_MODULES.add("appkit_table")
 for _n, _s in (("NSTableHeaderCell", "NSTextFieldCell"), ("NSTableCornerView", "NSView")):
@@ -1217,7 +1218,7 @@ for _name, _attr in (("allowsMultipleSelection", "multiple"), ("allowsEmptySelec
     def _get(R, obj, sel, _attr=_attr):
         got = getattr(table(R, obj), _attr)
         if _attr in ("background", "grid_color") and not got:
-            got = appkit._color(R, (1.0, 1.0, 1.0, 1.0) if _attr == "background" else (0.85, 0.85, 0.85, 1.0))
+            got = appkit._color(R, grey(1.0, 0.118) if _attr == "background" else grey(0.85, 0.3))
         R.ret(int(got))
 
     def _set(R, obj, sel, _attr=_attr):
@@ -1614,7 +1615,7 @@ def _row_background(R, obj, sel):
     if color:
         p.fill_rect((0.0, 0.0, v.frame[2], v.frame[3]), _color_rgba(R, color))
     elif at and bag_value(R, obj, "groupRowStyle"):
-        p.fill_rect((0.0, 0.0, v.frame[2], v.frame[3]), (0.95, 0.95, 0.95, 1.0))
+        p.fill_rect((0.0, 0.0, v.frame[2], v.frame[3]), grey(0.95, 0.17))
 
 
 @method("NSTableRowView", "drawSelectionInRect:")
@@ -1624,7 +1625,7 @@ def _row_selection(R, obj, sel):
     p, v = appkit.painter(R), view(R, obj)
     if p is not None:
         p.fill_rect((0.0, 0.0, v.frame[2], v.frame[3]),
-                    ACCENT if bag_value(R, obj, "emphasized") & 0xFF else (0.82, 0.82, 0.82, 1.0))
+                    ACCENT if bag_value(R, obj, "emphasized") & 0xFF else grey(0.82, 0.275))
 
 
 @method("NSTableRowView", "drawSeparatorInRect:", "drawDraggingDestinationFeedbackInRect:")
@@ -1896,24 +1897,24 @@ def _draw_row(R, v, p) -> None:
         left = next((x for c, x, _w in columns(R, at[0]) if c == _outline_column(t)), 0.0)
         dark = bag_value(R, v.obj, "selected") & 0xFF
         _triangle(p, left + _indent(t, row) - t.indent / 2, v.frame[3] / 2, _key(R, t, t.items[row][0]) in t.expanded,
-                  WHITE if dark else (0.4, 0.4, 0.4, 1.0))
+                  WHITE if dark else grey(0.4, 0.7))
 
 
 def _draw_table(R, v, p) -> None:
-    from .gui.draw import ACCENT, WHITE
+    from .gui.draw import ACCENT, PAPER, WHITE
 
     obj = v.obj
     t, w = table(R, obj), v.frame[2]
     _x, top, _w, height = appkit.visible_rect(R, v)
-    p.fill_rect((0.0, top, w, height), _color_rgba(R, t.background) if t.background else WHITE)
+    p.fill_rect((0.0, top, w, height), _color_rgba(R, t.background) if t.background else PAPER)
     first, end = rows_in(R, obj, top, height)
     cols, views = columns(R, obj), view_based(R, t)
     if t.alternating:
         for r in range(first, end):
             if r % 2:
                 _rx, y, _rw, h = row_rect(R, obj, r)
-                p.fill_rect((0.0, y, w, h), (0.955, 0.96, 0.97, 1.0))
-    line = _color_rgba(R, t.grid_color) if t.grid_color else (0.85, 0.85, 0.85, 1.0)
+                p.fill_rect((0.0, y, w, h), shade((0.955, 0.96, 0.97, 1.0), (1.0, 1.0, 1.0, 0.05)))
+    line = _color_rgba(R, t.grid_color) if t.grid_color else grey(0.85, 0.3)
     if not views:
         for r in range(first, end):
             _rx, y, _rw, h = row_rect(R, obj, r)
@@ -1927,7 +1928,7 @@ def _draw_table(R, v, p) -> None:
                 rect = _cell_rect(R, obj, t, r, i)
                 if t.outline and c == _outline_column(t) and t.items[r][2]:
                     _triangle(p, rect[0] - t.indent / 2, y + h / 2, _key(R, t, t.items[r][0]) in t.expanded,
-                              WHITE if r in t.selection else (0.4, 0.4, 0.4, 1.0))
+                              WHITE if r in t.selection else grey(0.4, 0.7))
                 if cell:
                     p.push(0.0, 0.0, rect)
                     try:
@@ -1951,8 +1952,8 @@ def _draw_header(R, v, p) -> None:
 
     tab = R.state.get(("header-table", v.obj), 0)
     w, h = v.frame[2], v.frame[3]
-    p.fill_rect((0.0, 0.0, w, h), (0.97, 0.97, 0.97, 1.0))
-    p.fill_rect((0.0, h - 1, w, 1.0), (0.82, 0.82, 0.82, 1.0))
+    p.fill_rect((0.0, 0.0, w, h), grey(0.97, 0.17))
+    p.fill_rect((0.0, h - 1, w, 1.0), grey(0.82, 0.3))
     if not tab:
         return
     t = table(R, tab)
@@ -1976,8 +1977,8 @@ def _draw_header(R, v, p) -> None:
             up = R.send(now[0], "ascending") & 0xFF
             cx, cy = x + cw - 9, h / 2
             p.polyline([(cx - 3, cy + (1 if up else -1)), (cx, cy - (2 if up else -2)), (cx + 3, cy + (1 if up else -1))],
-                       (0.4, 0.4, 0.4, 1.0), 1.0, False)
-        p.fill_rect((x + cw - 1, 4.0, 1.0, h - 9), (0.85, 0.85, 0.85, 1.0))
+                       grey(0.4, 0.7), 1.0, False)
+        p.fill_rect((x + cw - 1, 4.0, 1.0, h - 9), grey(0.85, 0.3))
 
 
 appkit.HOST_DRAW.update({"table": _draw_table, "header": _draw_header, "row": _draw_row})

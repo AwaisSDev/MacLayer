@@ -514,7 +514,27 @@ def fitting_size(R: Runtime, obj: int) -> Tuple[float, float]:
         found = _solve(R, alone, fit=True)
         if found:
             return max(w, found[0], 0.0), max(h, found[1], 0.0)
+    else:
+        return _own_size(R, v, w, h)
     return max(w, 0.0), max(h, 0.0)
+
+
+def _own_size(R: Runtime, v, w: float, h: float) -> Tuple[float, float]:
+    """The size of a view that has nothing in it and would like to be w by h, with what its own constraints say about that:
+    a label that is to be so wide wraps there."""
+    from .appkit_labels import label_size, text_mode
+
+    left, top, right, bottom = alignment_insets(R, v)
+    said = [c for c in map(R.state.get, _all(R)) if c is not None and c.active and c.first == v.obj and not c.second]
+
+    def limited(size: float, side: int, around: float) -> float:
+        for c in sorted((c for c in said if c.a1 == side), key=lambda c: c.priority):
+            size = {0: lambda a, b: b, 1: max, -1: min}[c.relation](size, c.constant + around)
+        return max(size, 0.0)
+    wide = limited(w, WIDTH, left + right)
+    if v.kind == "label" and wide < w - 0.5 and text_mode(R, v)[0]:
+        h = label_size(R, v, wide + 0.5)[1]
+    return wide, limited(h, HEIGHT, top + bottom)
 
 
 @method("NSView", "intrinsicContentSize")

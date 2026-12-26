@@ -18,6 +18,7 @@ from .foundation_collections import _cls_new, _new, _raise
 from .graphics import ContextData, concat
 from .libsystem import libc
 from .objc import Runtime, call_block, host_class
+from .shades import changed
 
 APPKIT_MODULES.add("appkit_drawing")
 
@@ -357,8 +358,8 @@ def _rgba(R: Runtime, obj: int):
 def _color_level(R, obj, sel):
     level = max(0.0, min(1.0, R.d(0)))
     target = 1.0 if sel.startswith("highlight") else 0.0
-    r, g, b, a = _rgba(R, obj)
-    R.ret(appkit._color(R, (r + (target - r) * level, g + (target - g) * level, b + (target - b) * level, a)))
+    R.ret(appkit._color(R, changed(_rgba(R, obj), lambda r, g, b, a: (
+        r + (target - r) * level, g + (target - g) * level, b + (target - b) * level, a))))
 
 
 # ======================================================================= CGDataConsumer

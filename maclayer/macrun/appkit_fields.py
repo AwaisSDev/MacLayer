@@ -18,6 +18,7 @@ from .bindings import binding_value_changed, bound, control_changed
 from .foundation import method, new_number, new_string, post_notification, py_str
 from .foundation_collections import _new, new_dictionary
 from .objc import Runtime
+from .shades import grey
 from .textedit import Editor
 
 APPKIT_MODULES.add("appkit_fields")
@@ -449,7 +450,7 @@ def _field_placeholder_styled(R, obj, sel):
 
 @_new("NSTextField", "textColor")
 def _field_color(R, obj, sel):
-    R.ret(appkit._color(R, view(R, obj).text_color or (0.0, 0.0, 0.0, 0.85)))
+    R.ret(appkit._color(R, view(R, obj).text_color or grey(0.0, 1.0, 0.85)))
 
 
 # ======================================================================= the values of controls

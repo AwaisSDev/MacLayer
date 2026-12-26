@@ -14,6 +14,7 @@ from .appkit_extras import APPKIT_MODULES, _color_rgba, _img, bag_value, draw_im
 from .foundation import method, new_number, new_string, py_str
 from .foundation_collections import _new, new_dictionary
 from .objc import Runtime, host_class
+from .shades import grey
 
 APPKIT_MODULES.add("appkit_cells")
 for _n, _s in (("NSLevelIndicatorCell", "NSActionCell"), ("NSTokenFieldCell", "NSTextFieldCell"),
@@ -220,7 +221,7 @@ def _cell_font(R, obj, sel):
 @_override("textColor")
 def _cell_color(R, obj, sel):
     got = bag_value(R, obj, "textColor")
-    R.ret(got or appkit._color(R, cell_color(R, obj) or (0.0, 0.0, 0.0, 0.85)))
+    R.ret(got or appkit._color(R, cell_color(R, obj) or grey(0.0, 1.0, 0.85)))
 
 
 @_override("image")
@@ -341,7 +342,7 @@ def _text_cell_draws(R, obj, sel):
 @_new("NSTextFieldCell", "backgroundColor")
 def _text_cell_background(R, obj, sel):
     R.ret(bag_value(R, obj, "backgroundColor") or
-          appkit._color(R, _nib(R, obj).get("background") or (1.0, 1.0, 1.0, 1.0)))
+          appkit._color(R, _nib(R, obj).get("background") or grey(1.0, 0.118)))
 
 
 @method("NSCell", "copyWithZone:", "copy")

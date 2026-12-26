@@ -16,11 +16,12 @@ from typing import Callable, Optional
 
 from ..exceptions import guarded
 from ..graphics import outline
+from ..shades import grey, under
 from . import Backend, fontchoice
 from .draw import Shapes, pixels
 
 TITLE_BAR = 28
-BG = (236, 236, 236, 255)
+BG = grey(236 / 255, 50 / 255)                             # a window without a colour of its own
 
 
 def _rgba(c) -> tuple:
@@ -458,20 +459,27 @@ class ImageBackend(Backend):
 
         from .. import appkit
 
+        from ..appearance import window_look
         from ..autolayout import layout_window
 
         R = self.R
         from ..appkit_windows import framed
 
         layout_window(R, w)
+        with under(window_look(R, w.obj)):
+            return self._render(w, framed(R, w))
+
+    def _render(self, w, frame: bool):
+        from PIL import Image, ImageDraw
+
         bar = int(w.bar)
         width, height = int(w.frame[2]), int(w.frame[3]) + bar
-        top = TITLE_BAR if framed(R, w) else 0            # (a borderless window has none)
+        top = TITLE_BAR if frame else 0            # (a borderless window has none)
         # an RGB canvas: Pillow blends translucent shapes only into RGB images (on RGBA it overwrites)
-        img = Image.new("RGB", (width, height + top), BG[:3])
+        img = Image.new("RGB", (width, height + top), _rgba(BG)[:3])
         d = ImageDraw.Draw(img, "RGBA")
         if top:
-            d.rectangle([0, 0, width, top - 1], fill=(225, 225, 225, 255))
+            d.rectangle([0, 0, width, top - 1], fill=_rgba(grey(225 / 255, 60 / 255)))
             for i, col in enumerate(((255, 95, 87), (254, 188, 46), (40, 200, 64))):
                 d.ellipse([10 + 20 * i, 8, 22 + 20 * i, 20], fill=col + (255,))
             title_font = _font(12, True)
@@ -479,7 +487,7 @@ class ImageBackend(Backend):
             while title and d.textlength(title, font=title_font) > most:
                 title = title[:-2] + "…" if len(title) > 1 else ""
             tw = d.textlength(title, font=title_font)
-            d.text((max((width - tw) / 2, 72), 7), title, fill=(60, 60, 60, 255), font=title_font)
+            d.text((max((width - tw) / 2, 72), 7), title, fill=_rgba(grey(60 / 255, 0.85)), font=title_font)
         if w.background:
             d.rectangle([0, top + bar, width, height + top], fill=_rgba(w.background))
         self.compose(w, PilPainter(d, 0, top + bar))

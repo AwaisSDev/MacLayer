@@ -9,6 +9,7 @@ from . import appkit
 from .appkit import gui, perform_action, view
 from .appkit_extras import APPKIT_MODULES, bag_value, from_window
 from .objc import Runtime, method
+from .shades import grey
 
 APPKIT_MODULES.add("appkit_indicators")
 
@@ -255,9 +256,9 @@ def _draw_slider(R: Runtime, v, p) -> None:
     if n > 1:
         for i in range(n):
             if vertical:
-                p.fill_rect((w - 5.0, 8 + (h - 16) * i / (n - 1) - 0.5, 4.0, 1.0), (0.6, 0.6, 0.6, 1))
+                p.fill_rect((w - 5.0, 8 + (h - 16) * i / (n - 1) - 0.5, 4.0, 1.0), grey(0.6, 0.5))
             else:
-                p.fill_rect((8 + (w - 16) * i / (n - 1) - 0.5, h - 5.0, 1.0, 4.0), (0.6, 0.6, 0.6, 1))
+                p.fill_rect((8 + (w - 16) * i / (n - 1) - 0.5, h - 5.0, 1.0, 4.0), grey(0.6, 0.5))
     draw.slider(gui(R), p, (0.0, 0.0, w - (6 if n > 1 and vertical else 0), h - (6 if n > 1 and not vertical else 0)),
                 v.value, *v.range, vertical=vertical)
 
@@ -305,11 +306,12 @@ def _level_limits(R, obj, sel):
 def _draw_level(R: Runtime, v, p) -> None:
     style, (w, h), (lo, hi) = bag_value(R, v.obj, "levelIndicatorStyle", 1), v.frame[2:], v.range
     if style == 3:                                        # a rating: stars
+        from .gui.draw import MARK
         from .symbols import picture
 
         side = min(h, 14.0)
         for i in range(max(0, min(20, int(v.value)))):
-            pixels = picture("star.fill", 42, (0.35, 0.35, 0.35))
+            pixels = picture("star.fill", 42, MARK[:3])
             p.image((i * (side + 1), (h - side) / 2, side, side), 42, 42, pixels, 1.0)
         return
     props = R.state.get(("props", v.obj), {})
@@ -320,12 +322,12 @@ def _draw_level(R: Runtime, v, p) -> None:
         bad = [name for name, x in (("critical", critical), ("warning", warning)) if x and
                (v.value <= x if falling else v.value >= x)]
         color = (0.93, 0.3, 0.25, 1.0) if "critical" in bad else (0.98, 0.75, 0.15, 1.0) if bad else color
-    p.fill_rect((0.0, 0.0, w, h), (0.87, 0.87, 0.87, 1.0))
+    p.fill_rect((0.0, 0.0, w, h), grey(0.87, 0.3))
     if hi > lo:
         p.fill_rect((0.0, 0.0, w * max(0.0, min(1.0, (v.value - lo) / (hi - lo))), h), color)
     if style == 2 and hi - lo >= 1:                       # discrete capacity: cells
         for i in range(1, min(100, int(hi - lo))):
-            p.fill_rect((w * i / (hi - lo) - 0.5, 0.0, 1.0, h), (0.96, 0.96, 0.96, 1.0))
+            p.fill_rect((w * i / (hi - lo) - 0.5, 0.0, 1.0, h), grey(0.96, 0.18))
 
 
 appkit.HOST_DRAW.update({"progress": _draw_progress, "stepper": _draw_stepper, "level": _draw_level,

@@ -19,6 +19,7 @@ from .foundation import bundle_dir, info_plist, new_array, new_number, new_strin
 from .appkit_labels import nib_mode
 from .nibarchive import ArchivedObject, NibArchive, ObjectRef, load_nib_file
 from .objc import _HOST_CLASSES, Runtime, classmethod_, host_class, method
+from .shades import Shade
 
 host_class("NSCoder", "NSObject")
 host_class("NSKeyedUnarchiver", "NSCoder")
@@ -793,10 +794,14 @@ def _catalog_color(R: Runtime, st: CoderState, a: ArchivedObject) -> tuple:
     """A system colour by name: as NSColor gives it, else what the archive keeps as a stand-in."""
     name = st.loader.text(a.get("NSColorName"))
     if name == "_sourceListBackgroundColor":
-        return (0.93, 0.93, 0.94, 1.0)
+        return Shade((0.93, 0.93, 0.94, 1.0), (0.17, 0.17, 0.18, 1.0))
     cls = R.host("NSColor").addr
     if name and R.responds(cls, name):
         rgba = R.state.get(R.send(cls, name))
+        if isinstance(rgba, tuple) and len(rgba) == 4:
+            return rgba
+    if name:                                              # one of the program's asset catalog
+        rgba = R.state.get(R.send(cls, "colorNamed:", new_string(R, name)))
         if isinstance(rgba, tuple) and len(rgba) == 4:
             return rgba
     kept = a.get("NSColor")
@@ -824,7 +829,7 @@ def _color_init_coder(R, obj, sel):
             rgba = tuple((nums + [1.0, 1.0, 1.0])[:4]) if len(nums) >= 3 else (nums[0], nums[0], nums[0], nums[-1])
     except (ValueError, IndexError):
         pass
-    R.state[obj] = tuple(float(c) for c in rgba)
+    R.state[obj] = rgba if isinstance(rgba, Shade) else tuple(float(c) for c in rgba)
     R.ret(obj)
 
 

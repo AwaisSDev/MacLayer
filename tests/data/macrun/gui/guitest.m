@@ -2650,6 +2650,120 @@ static NSString *names(MDQueryRef q) {
 }
 @end
 
+/* the light and the dark look: colours, pictures and views that go with the program, a window or a view of its own */
+extern NSString *const NSAppearanceNameAqua, *const NSAppearanceNameDarkAqua, *const NSAppearanceNameVibrantDark;
+@interface NSAppearance : NSObject
++ (NSAppearance *)appearanceNamed:(NSString *)name;
++ (NSAppearance *)currentDrawingAppearance;
+- (NSString *)name;
+- (NSString *)bestMatchFromAppearancesWithNames:(NSArray *)names;
+- (void)performAsCurrentDrawingAppearance:(void (^)(void))block;
+@end
+@interface NSObject (Looks)
+- (void)setAppearance:(NSAppearance *)look;
+- (NSAppearance *)appearance;
+- (NSAppearance *)effectiveAppearance;
++ (NSColor *)colorWithName:(NSString *)name dynamicProvider:(NSColor *(^)(NSAppearance *))block;
++ (NSData *)dataWithBytes:(const void *)b length:(NSUInteger)n;
++ (NSTextField *)wrappingLabelWithString:(NSString *)s;
+- (NSSize)fittingSize;
++ (NSImage *)imageWithSize:(NSSize)size flipped:(BOOL)f drawingHandler:(BOOL (^)(NSRect))block;
+- (void)addObserver:(id)o forKeyPath:(NSString *)k options:(unsigned long)n context:(void *)c;
+@end
+@interface NSColor (Looks)
++ (NSColor *)textBackgroundColor;
++ (NSColor *)textColor;
++ (NSColor *)windowBackgroundColor;
++ (NSColor *)colorWithSRGBRed:(CGFloat)r green:(CGFloat)g blue:(CGFloat)b alpha:(CGFloat)a;
++ (NSColor *)colorWithCGColor:(CGColorRef)c;
+- (NSColor *)colorWithAlphaComponent:(CGFloat)a;
+- (CGColorRef)CGColor;
+@end
+static NSString *look(id of) { return [[of effectiveAppearance].name isEqualToString:NSAppearanceNameDarkAqua] ? @"dark" : @"light"; }
+@interface Shown : NSView @property (strong) NSColor *own; @end
+@implementation Shown
+- (void)drawRect:(NSRect)r {
+    [[NSColor textBackgroundColor] setFill];
+    NSRectFill(self.bounds);
+    [self.own setFill];
+    NSRectFill(NSMakeRect(0, 0, 20, 20));
+    [[[NSColor textColor] colorWithAlphaComponent:1] setFill];
+    NSRectFill(NSMakeRect(20, 0, 20, 20));
+}
+- (void)viewDidChangeEffectiveAppearance {
+    say(@"%@ now %@ drawing %@", self.identifier, look(self), [[NSAppearance currentDrawingAppearance].name isEqualToString:NSAppearanceNameAqua] ? @"light" : @"dark");
+}
+@end
+@interface Looks : NSObject <NSApplicationDelegate> @end
+@implementation Looks { Shown *plain, *kept; }
+static NSString *shade(NSColor *c) { return [NSString stringWithFormat:@"%.2f", c.redComponent]; }
+- (void)start {
+    NSColor *own = [NSColor colorWithName:nil dynamicProvider:^NSColor *(NSAppearance *a) {
+        return [[a bestMatchFromAppearancesWithNames:@[NSAppearanceNameAqua, NSAppearanceNameDarkAqua]] isEqualToString:NSAppearanceNameDarkAqua] ?
+            [NSColor colorWithSRGBRed:0 green:1 blue:0 alpha:1] : [NSColor colorWithSRGBRed:1 green:0 blue:0 alpha:1]; }];
+    plain = [[Shown alloc] initWithFrame:NSMakeRect(0, 200, 60, 40)];
+    kept = [[Shown alloc] initWithFrame:NSMakeRect(100, 200, 60, 40)];
+    plain.identifier = @"plain"; kept.identifier = @"kept";
+    plain.own = kept.own = own;
+    [root addSubview:plain];
+    [root addSubview:kept];
+    NSImageView *drawn = [[NSImageView alloc] initWithFrame:NSMakeRect(200, 200, 40, 40)];
+    drawn.image = (id)[(id)objc_getClass("NSImage") imageWithSize:NSMakeSize(40, 40) flipped:NO drawingHandler:^BOOL(NSRect r) {
+        [own setFill]; NSRectFill(r); return YES; }];
+    [root addSubview:drawn];
+    int y = 160;
+    for (NSString *title in @[@"Dark", @"Mine", @"System"]) {
+        NSButton *b = [NSButton buttonWithTitle:title target:self action:@selector(press:)];
+        b.frame = NSMakeRect(20, y -= 40, 100, 30);
+        [root addSubview:b];
+    }
+    NSButton *check = [NSButton checkboxWithTitle:@"Check" target:nil action:0];
+    check.frame = NSMakeRect(200, 120, 100, 20);
+    [root addSubview:check];
+    NSTextField *words = [NSTextField labelWithString:@"Words"];
+    words.frame = NSMakeRect(200, 80, 100, 20);
+    [root addSubview:words];
+    NSTextField *field = [[NSTextField alloc] initWithFrame:NSMakeRect(200, 40, 100, 22)];
+    field.stringValue = @"Field";
+    [root addSubview:field];
+    [(id)NSApp addObserver:self forKeyPath:@"effectiveAppearance" options:0 context:NULL];
+    say(@"%@ %@ %d", look(NSApp), look(plain), [(id)NSApp appearance] == nil);
+    // how large a view would be: as wide as it says itself, and as high as its words are then
+    NSTextField *lines = [NSTextField wrappingLabelWithString:@"many words that do not fit into one line of a hundred points"];
+    lines.translatesAutoresizingMaskIntoConstraints = NO;
+    NSSize one = [(id)lines fittingSize];
+    [lines.widthAnchor constraintEqualToConstant:100].active = YES;
+    NSSize many = [(id)lines fittingSize];
+    say(@"fits %d %d %d", one.width > 200, many.width >= 100 && many.width < 106, many.height > 2.5 * one.height);
+    // the system's colours keep their names in rich text
+    const char *rtf = "{\\rtf1\\ansi{\\colortbl;\\red0\\green0\\blue0;\\red0\\green0\\blue0;}"
+        "{\\*\\expandedcolortbl;;\\cssrgb\\c0\\c0\\c0\\cname textColor;}\\cf1 one\\cf2 two}";
+    NSAttributedString *text = [[NSAttributedString alloc] initWithRTF:[NSData dataWithBytes:rtf length:strlen(rtf)] documentAttributes:0];
+    for (int i = 0; i < 2; i++) {
+        NSColor *c1 = [text attribute:NSForegroundColorAttributeName atIndex:0 effectiveRange:0], *c2 = [text attribute:NSForegroundColorAttributeName atIndex:4 effectiveRange:0];
+        say(@"%@ %d %d", text.string, [c1 isEqual:[NSColor textColor]], [c2 isEqual:[NSColor textColor]]);
+        text = [[NSAttributedString alloc] initWithRTF:[text RTFFromRange:NSMakeRange(0, 6) documentAttributes:0] documentAttributes:0];
+    }
+}
+- (void)observeValueForKeyPath:(NSString *)path ofObject:(id)o change:(NSDictionary *)c context:(void *)x { say(@"observed %@", look(o)); }
+- (void)press:(NSButton *)b {
+    if ([b.title isEqualToString:@"Dark"]) {
+        CGColorRef before = [[NSColor textColor] CGColor];
+        [(id)NSApp setAppearance:[NSAppearance appearanceNamed:NSAppearanceNameDarkAqua]];
+        say(@"%@ %@ %@", shade([NSColor textColor]), shade([NSColor windowBackgroundColor]), shade([NSColor colorWithCGColor:before]));
+        [[NSAppearance appearanceNamed:NSAppearanceNameAqua] performAsCurrentDrawingAppearance:^{ say(@"inside %@", shade([NSColor textColor])); }];
+        say(@"best %d %d", [[[NSAppearance appearanceNamed:NSAppearanceNameVibrantDark] bestMatchFromAppearancesWithNames:@[NSAppearanceNameAqua, NSAppearanceNameDarkAqua]] isEqualToString:NSAppearanceNameDarkAqua],
+            [[(id)NSApp effectiveAppearance] bestMatchFromAppearancesWithNames:@[@"other"]] == nil);
+    } else if ([b.title isEqualToString:@"Mine"]) {
+        [(id)kept setAppearance:[NSAppearance appearanceNamed:NSAppearanceNameAqua]];
+        say(@"%@ %@", look(plain), look(kept));
+    } else {
+        [(id)NSApp setAppearance:nil];
+        say(@"%@", look(win));
+    }
+}
+@end
+
 int main(int argc, const char **argv) {
     NSApplication *app = [NSApplication sharedApplication];
     char name[32] = {0};

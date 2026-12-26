@@ -24,6 +24,7 @@ from typing import Callable, Dict, List, Optional
 
 from ..exceptions import guarded
 from ..graphics import outline
+from ..shades import DARK, LIGHT, is_dark, under
 from . import Backend, fontchoice
 from .draw import Shapes, pixels
 
@@ -206,7 +207,7 @@ WM_DESTROY, WM_SIZE, WM_PAINT, WM_CLOSE, WM_ERASEBKGND = 0x2, 0x5, 0xF, 0x10, 0x
 WM_COMMAND, WM_LBUTTONDOWN, WM_LBUTTONUP, WM_MOUSEMOVE = 0x111, 0x201, 0x202, 0x200
 WM_RBUTTONDOWN, WM_RBUTTONUP, WM_MOUSEWHEEL, WM_MOUSEHWHEEL = 0x204, 0x205, 0x20A, 0x20E
 WM_KEYDOWN, WM_KEYUP, WM_CHAR, WM_SYSKEYDOWN, WM_MOVE, WM_ACTIVATE = 0x100, 0x101, 0x102, 0x104, 0x3, 0x6
-WM_CTLCOLORSTATIC, WM_SETFONT, WM_USER, WM_SETFOCUS = 0x138, 0x30, 0x400, 0x7
+WM_CTLCOLORSTATIC, WM_CTLCOLOREDIT, WM_SETFONT, WM_USER, WM_SETFOCUS = 0x138, 0x133, 0x30, 0x400, 0x7
 WS_OVERLAPPED, WS_CAPTION, WS_SYSMENU, WS_THICKFRAME = 0x0, 0xC00000, 0x80000, 0x40000
 WS_MINIMIZEBOX, WS_MAXIMIZEBOX, WS_CHILD, WS_VISIBLE, WS_BORDER, WS_TABSTOP = (0x20000, 0x10000, 0x40000000,
                                                                               0x10000000, 0x800000, 0x10000)
@@ -551,6 +552,8 @@ class Win32Backend(Backend):
         self.hinst = kernel32.GetModuleHandleW(None)
         self.proc = WNDPROC(self._wndproc)          # keep a reference: Windows calls it
         self.bg_brush = gdi32.CreateSolidBrush(_rgb((236 / 255, 236 / 255, 236 / 255, 1)))
+        self.dark_brush = gdi32.CreateSolidBrush(_rgb((50 / 255, 50 / 255, 50 / 255, 1)))
+        self.dark_field = gdi32.CreateSolidBrush(_rgb((30 / 255, 30 / 255, 30 / 255, 1)))
         self.windows_by_hwnd: Dict[int, object] = {}
         self.views_by_hwnd: Dict[int, object] = {}
         self.controls_by_id: Dict[int, object] = {}
@@ -639,6 +642,7 @@ class Win32Backend(Backend):
         hwnd = user32.CreateWindowExW(0, "MacLayerWindow", w.title, self._style(w), x, y, ow, oh, None, menu,
                                       self.hinst, None)
         w.native = hwnd
+        self._dark_frame(hwnd, self.is_dark(w))
         for which, icon in enumerate(self._app_icons()):
             user32.SendMessageW(hwnd, 0x80, which, icon)              # WM_SETICON: the small one, the large one
         self.windows_by_hwnd[hwnd] = w
@@ -646,6 +650,32 @@ class Win32Backend(Backend):
         for root in appkit.roots(w):
             for v in self.walk(root):
                 self._create_view(w, v)
+
+    def is_dark(self, w) -> bool:
+        from ..appearance import window_look
+
+        return is_dark(window_look(self.R, w.obj))
+
+    def _dark_frame(self, hwnd, dark: bool) -> None:
+        """The title bar goes with what is in the window (Windows 10 2004 and later)."""
+        on = ctypes.c_int(1 if dark else 0)
+        try:
+            ctypes.windll.dwmapi.DwmSetWindowAttribute(W.HWND(hwnd), 20, ctypes.byref(on), 4)    # DWMWA_USE_IMMERSIVE_DARK_MODE
+        except (AttributeError, OSError):
+            pass
+
+    def set_look(self, w, dark: bool) -> None:
+        from .. import appkit
+
+        self._dark_frame(w.native, dark)
+        for root in appkit.roots(w):                       # (Windows' own buttons have no dark look: those are drawn then)
+            for v in self.walk(root):
+                if v.native is not None and v.kind != "field":
+                    self._drop(v)
+                self._create_view(w, v)
+                if v.native is not None:
+                    user32.InvalidateRect(v.native, None, True)
+        user32.InvalidateRect(w.native, None, False)
 
     def _app_icons(self) -> list:
         """The program's own icon, for title bars and the taskbar (where it does not count as one of Python's windows)."""
@@ -739,6 +769,11 @@ class Win32Backend(Backend):
         """Whether Windows has a control for this view; maclayer draws the others."""
         if v.custom_draw or v.kind not in ("button", "checkbox", "field"):
             return False
+        if v.kind != "field" and v.window:
+            from .. import appkit
+
+            if self.is_dark(appkit.window(self.R, v.window)):
+                return False
         if v.kind == "field":                             # one without a bezel lies in a list: drawn
             from ..appkit_labels import frame_style
 
@@ -1237,9 +1272,11 @@ class Win32Backend(Backend):
         dirty = ps.rcPaint
         painter = GdiPainter(mem)
         try:
-            user32.FillRect(mem, ctypes.byref(rc), self.bg_brush)
+            dark = self.is_dark(w)
+            user32.FillRect(mem, ctypes.byref(rc), self.dark_brush if dark else self.bg_brush)
             if w.background:
-                painter.fill_rect((0, 0, rc.right, rc.bottom), w.background)
+                with under(DARK if dark else LIGHT):
+                    painter.fill_rect((0, 0, rc.right, rc.bottom), w.background)
             gdi32.IntersectClipRect(mem, dirty.left, dirty.top, dirty.right, dirty.bottom)
             bar = int(w.bar)
             painter.push(0, bar)
@@ -1374,6 +1411,14 @@ class Win32Backend(Backend):
             if v is not None and v.kind in ("button", "checkbox") and v.window:
                 self._refocus(appkit.window(R, v.window))
             return 0
+        if msg in (WM_CTLCOLORSTATIC, WM_CTLCOLOREDIT):
+            of = next((x for x in self.controls_by_id.values() if x.native == lparam), None)
+            if of is not None and of.window and self.is_dark(appkit.window(R, of.window)):
+                with under(DARK):
+                    ink = _rgb(of.text_color or (0.87, 0.87, 0.87, 1))
+                gdi32.SetTextColor(wparam, ink)
+                gdi32.SetBkColor(wparam, _rgb((30 / 255, 30 / 255, 30 / 255, 1)))
+                return self.dark_field
         if msg == WM_CTLCOLORSTATIC:
             gdi32.SetBkMode(wparam, TRANSPARENT)
             v = next((x for x in self.controls_by_id.values() if x.native == lparam), None)

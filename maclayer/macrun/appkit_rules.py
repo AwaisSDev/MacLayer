@@ -13,6 +13,7 @@ from .foundation import new_array, new_string, post_notification, py_str
 from .foundation_collections import _equal, _indexes, _items, new_index_set
 from .nibarchive import ObjectRef
 from .objc import Runtime, host_class, method
+from .shades import grey
 
 APPKIT_MODULES.add("appkit_rules")
 SIMPLE, COMPOUND = 0, 1                                   # NSRuleEditorRowType
@@ -457,13 +458,15 @@ def _reload_predicate(R, obj, sel):
 
 
 def _draw(R: Runtime, v, p) -> None:
+    from .gui.draw import SELECTION
+
     r = rules(R, v.obj)
     w = v.frame[2]
     for i in range(len(r.rows)):
         y = i * r.height
-        p.fill_rect((0.0, y, w, r.height), (0.7, 0.84, 1.0, 1.0) if i in r.selected else
-                    (0.96, 0.96, 0.96, 1.0) if r.rows[i].kind == COMPOUND else (0.93, 0.93, 0.93, 1.0))
-        p.fill_rect((0.0, y + r.height - 1, w, 1.0), (0.82, 0.82, 0.82, 1.0))
+        p.fill_rect((0.0, y, w, r.height), SELECTION if i in r.selected else
+                    grey(0.96, 0.2) if r.rows[i].kind == COMPOUND else grey(0.93, 0.17))
+        p.fill_rect((0.0, y + r.height - 1, w, 1.0), grey(0.82, 0.3))
 
 
 appkit.HOST_DRAW["rules"] = _draw

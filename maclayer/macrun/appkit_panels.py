@@ -11,6 +11,7 @@ from .foundation_collections import _cls_new, _new
 from .foundation_extras import file_url, new_url, url_path
 from .libsystem import guest_path_str
 from .objc import Runtime, call_block, classmethod_, method
+from .shades import grey, shade
 from .appkit_extras import bag_value
 
 OK, CANCEL = 1, 0
@@ -296,9 +297,9 @@ def _color_old_names(R, cls, sel):
     if sel == "currentControlTint":
         return R.ret(1)
     if sel.endswith("Colors"):
-        return R.ret(new_array(R, [_color(R, (1, 1, 1, 1)), _color(R, (.957, .961, .961, 1))]))
+        return R.ret(new_array(R, [_color(R, grey(1, .118)), _color(R, shade((.957, .961, .961, 1), (1, 1, 1, .05)))]))
     g = grays.get(sel)
-    R.ret(_color(R, (0, .39, .88, 1) if g is None else (g, g, g, 1)))
+    R.ret(_color(R, (0, .39, .88, 1) if g is None else grey(g)))
 
 
 @_cls_new("NSColor", "colorFromPasteboard:")

@@ -12,6 +12,7 @@ from .foundation import new_array, new_string, post_notification, py_str
 from .foundation_collections import _equal, _items
 from .nibarchive import ObjectRef
 from .objc import Runtime, classmethod_, host_class, method
+from .shades import grey
 
 APPKIT_MODULES.add("appkit_combo")
 NOT_FOUND = 0x7FFFFFFFFFFFFFFF
@@ -279,11 +280,11 @@ def _draw_well(R: Runtime, v, p) -> None:
     w, h = v.frame[2:]
     rgba = R.state.get(well_color(R, v.obj))
     rgba = rgba if isinstance(rgba, tuple) and len(rgba) == 4 else (0.0, 0.0, 0.0, 1.0)
-    p.round_rect((0.5, 0.5, w - 1, h - 1), 4, 4, (1.0, 1.0, 1.0, 1.0), True, 1)
+    p.round_rect((0.5, 0.5, w - 1, h - 1), 4, 4, grey(1.0, 0.36), True, 1)
     if rgba[3] < 1:                                       # black under one half, white under the other
         p.polygon([(3.0, 3.0), (w - 3, 3.0), (3.0, h - 3)], (0.0, 0.0, 0.0, 1.0))
     p.fill_rect((3.0, 3.0, max(0.0, w - 6), max(0.0, h - 6)), rgba)
-    p.round_rect((0.5, 0.5, w - 1, h - 1), 4, 4, (0.72, 0.72, 0.72, 1.0), False, 1)
+    p.round_rect((0.5, 0.5, w - 1, h - 1), 4, 4, grey(0.72, 0.38), False, 1)
 
 
 appkit.HOST_DRAW["colorwell"] = _draw_well

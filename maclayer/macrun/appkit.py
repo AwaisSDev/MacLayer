@@ -17,6 +17,7 @@ from .graphics import ContextData, transformed_rect
 from .foundation import new_array, new_string, post_notification, py_str
 from .libsystem import libc
 from .objc import Runtime, classmethod_, data_provider, host_class, method
+from .shades import Shade, changed
 
 for _name, _super in (("NSResponder", "NSObject"), ("NSApplication", "NSResponder"), ("NSWindow", "NSResponder"),
                       ("NSPanel", "NSWindow"), ("NSView", "NSResponder"), ("NSControl", "NSView"),
@@ -135,7 +136,10 @@ class AppState:
 def app_state(R: Runtime) -> AppState:
     st = R.data_cells.get("appkit")
     if st is None:
+        from .appearance import start
+
         st = R.data_cells["appkit"] = AppState()
+        start(R)
     return st
 
 
@@ -324,7 +328,7 @@ def _app_policy(R, obj, sel):
 
 @method("NSApplication", "activateIgnoringOtherApps:", "activate", "finishLaunching", "setApplicationIconImage:",
         "hide:", "unhide:", "requestUserAttention:", "setPresentationOptions:", "registerForRemoteNotifications",
-        "arrangeInFront:", "setServicesMenu:", "setWindowsMenu:", "setHelpMenu:", "setAppearance:")
+        "arrangeInFront:", "setServicesMenu:", "setWindowsMenu:", "setHelpMenu:")
 def _app_noop(R, obj, sel):
     R.ret(0)
 
@@ -740,7 +744,7 @@ def _window_bg(R, obj, sel):
         "setCollectionBehavior:", "setTitlebarAppearsTransparent:", "setTitleVisibility:", "setMovableByWindowBackground:",
         "setOpaque:", "setHasShadow:", "setAlphaValue:", "setFrameAutosaveName:", "setToolbar:", "setTabbingMode:",
         "setStyleMask:", "setIsVisible:", "invalidateShadow", "setAnimationBehavior:", "setContentMinSize:",
-        "setAppearance:", "setCanHide:", "setHidesOnDeactivate:")
+        "setCanHide:", "setHidesOnDeactivate:")
 def _window_noop(R, obj, sel):
     R.ret(1)
 
@@ -1193,7 +1197,7 @@ def _button_set_state(R, obj, sel):
 
 def _color(R: Runtime, rgba) -> int:
     obj = R.alloc(R.host("NSColor"))
-    R.state[obj] = tuple(float(c) for c in rgba)
+    R.state[obj] = rgba if isinstance(rgba, Shade) else tuple(float(c) for c in rgba)
     return obj
 
 
@@ -1201,7 +1205,8 @@ def _color(R: Runtime, rgba) -> int:
 def _color_equal(R, obj, sel):
     other = R.x(2)
     mine = R.state.get(obj)
-    R.ret(1 if obj == other or other and isinstance(mine, tuple) and R.is_kind(other, "NSColor") and R.state.get(other) == mine else 0)
+    theirs = R.state.get(other) if other and R.is_kind(other, "NSColor") else None
+    R.ret(1 if obj == other or isinstance(mine, tuple) and type(mine) is type(theirs) and theirs == mine else 0)
 
 
 @method("NSColor", "hash")
@@ -1254,8 +1259,38 @@ _NAMED = {"blackColor": (0, 0, 0, 1), "whiteColor": (1, 1, 1, 1), "redColor": (1
           "systemFillColor": (0, 0, 0, .1), "secondarySystemFillColor": (0, 0, 0, .08),
           "tertiarySystemFillColor": (0, 0, 0, .05), "quaternarySystemFillColor": (0, 0, 0, .03),
           "quinarySystemFillColor": (0, 0, 0, .02), "textInsertionPointColor": (0, .48, 1, 1)}
+# and the same in the dark look, where they differ
+_NAMED_DARK = {
+    "systemRedColor": (1, .27, .23, 1), "systemOrangeColor": (1, .62, .04, 1), "systemYellowColor": (1, .84, .04, 1),
+    "systemGreenColor": (.19, .82, .35, 1), "systemBlueColor": (.04, .52, 1, 1), "systemPurpleColor": (.75, .35, .95, 1),
+    "systemPinkColor": (1, .22, .37, 1), "systemTealColor": (.42, .77, .86, 1), "systemIndigoColor": (.37, .36, .9, 1),
+    "systemGrayColor": (.6, .6, .62, 1), "systemBrownColor": (.67, .56, .41, 1), "systemCyanColor": (.35, .78, .96, 1),
+    "systemMintColor": (.39, .9, .89, 1), "labelColor": (1, 1, 1, .85), "secondaryLabelColor": (1, 1, 1, .55),
+    "tertiaryLabelColor": (1, 1, 1, .25), "quaternaryLabelColor": (1, 1, 1, .1), "textColor": (1, 1, 1, 1),
+    "controlTextColor": (1, 1, 1, .85), "windowBackgroundColor": (.196, .196, .196, 1), "controlBackgroundColor": (.118, .118, .118, 1),
+    "textBackgroundColor": (.118, .118, .118, 1), "separatorColor": (1, 1, 1, .1), "underPageBackgroundColor": (.157, .157, .157, 1),
+    "selectedContentBackgroundColor": (0, .345, .816, 1), "placeholderTextColor": (1, 1, 1, .25), "linkColor": (.255, .612, 1, 1),
+    "selectedTextColor": (1, 1, 1, 1), "selectedTextBackgroundColor": (.247, .388, .545, 1), "unemphasizedSelectedTextColor": (1, 1, 1, 1),
+    "unemphasizedSelectedTextBackgroundColor": (.275, .275, .275, 1), "unemphasizedSelectedContentBackgroundColor": (.275, .275, .275, 1),
+    "selectedControlColor": (.247, .388, .545, 1), "selectedControlTextColor": (1, 1, 1, .85), "disabledControlTextColor": (1, 1, 1, .25),
+    "controlColor": (1, 1, 1, .25), "gridColor": (.2, .2, .2, 1), "headerTextColor": (1, 1, 1, .85),
+    "keyboardFocusIndicatorColor": (.1, .66, 1, .3), "highlightColor": (.7, .7, .7, 1), "scrubberTexturedBackgroundColor": (.2, .2, .2, 1),
+    "windowFrameTextColor": (1, 1, 1, .85), "systemFillColor": (1, 1, 1, .1), "secondarySystemFillColor": (1, 1, 1, .08),
+    "tertiarySystemFillColor": (1, 1, 1, .05), "quaternarySystemFillColor": (1, 1, 1, .03), "quinarySystemFillColor": (1, 1, 1, .02),
+    "textInsertionPointColor": (.04, .52, 1, 1)}
+for _sel in _NAMED_DARK:
+    _NAMED[_sel] = Shade(_NAMED[_sel], _NAMED_DARK[_sel])
 for _sel, _rgba in _NAMED.items():
     classmethod_("NSColor", _sel)(lambda R, cls, sel, _c=_rgba: R.ret(_color(R, _c)))
+
+
+def system_color(name: str) -> Optional[tuple]:
+    """A colour that has another look in the dark, by its name; None for others."""
+    return _NAMED[name] if name in _NAMED_DARK else None
+
+
+def system_color_name(rgba) -> Optional[str]:
+    return next((n for n in _NAMED_DARK if _NAMED[n] is rgba), None) if isinstance(rgba, Shade) else None
 
 
 @method("NSColor", "set", "setFill", "setStroke")
@@ -1271,8 +1306,8 @@ def _color_set(R, obj, sel):
 
 @method("NSColor", "colorWithAlphaComponent:")
 def _color_alpha(R, obj, sel):
-    r, g, b, _a = R.state.get(obj, (0, 0, 0, 1))
-    R.ret(_color(R, (r, g, b, R.d(0))))
+    alpha = R.d(0)
+    R.ret(_color(R, changed(R.state.get(obj, (0, 0, 0, 1)), lambda r, g, b, _a: (r, g, b, alpha))))
 
 
 @method("NSColor", "redComponent", "greenComponent", "blueComponent", "alphaComponent")
@@ -1282,8 +1317,9 @@ def _color_component(R, obj, sel):
 
 
 @method("NSColor", "CGColor")
-def _color_cg(R, obj, sel):
-    R.ret(obj)
+def _color_cg(R, obj, sel):                               # (a CGColor is of the look there is when it is asked for)
+    st = R.state.get(obj)
+    R.ret(_color(R, st.now()) if isinstance(st, Shade) else obj)
 
 
 def _font(R: Runtime, size: float, bold: bool) -> int:

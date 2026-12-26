@@ -16,12 +16,16 @@ import math
 from typing import List, Tuple
 
 from ..graphics import PathData
+from ..shades import grey, shade
 
-TEXT = (0.12, 0.12, 0.12, 1.0)
-DIMMED = (0.62, 0.62, 0.62, 1.0)
-BORDER = (0.74, 0.74, 0.74, 1.0)
-WHITE = (1.0, 1.0, 1.0, 1.0)
-SELECTION = (0.70, 0.84, 1.0, 1.0)
+TEXT = grey(0.12, 0.87)
+DIMMED = grey(0.62, 0.45)
+BORDER = grey(0.74, 0.38)
+WHITE = (1.0, 1.0, 1.0, 1.0)                           # (ink on a selection, a knob: white in both looks)
+PAPER = grey(1.0, 0.118)                               # what lies behind text and lists
+FACE, HELD = grey(1.0, 0.36), grey(0.85, 0.5)          # a button; one that is held down, or on
+MARK = grey(0.35, 0.85)                                # small signs: arrows
+SELECTION = shade((0.70, 0.84, 1.0, 1.0), (0.247, 0.388, 0.545, 1.0))
 ACCENT = (0.0, 0.478, 1.0, 1.0)
 
 Font = Tuple[float, bool]
@@ -193,16 +197,16 @@ def styled_button(b, p, rect, style: int, on: bool, down: bool, enabled=True) ->
     """The buttons whose face says what they do. False: an ordinary one."""
     x, y, w, h = rect
     cx, cy = x + w / 2, y + h / 2
-    ink = (0.3, 0.3, 0.3, 1.0) if enabled else DIMMED
+    ink = MARK if enabled else DIMMED
     if style == HELP:
-        p.oval((cx - 10, cy - 10, 20, 20), (0.85, 0.85, 0.85, 1.0) if down else WHITE, True, 1)
+        p.oval((cx - 10, cy - 10, 20, 20), HELD if down else FACE, True, 1)
         p.oval((cx - 10, cy - 10, 20, 20), BORDER, False, 1)
         text_in(b, p, (cx - 10, cy - 10, 20, 20), "?", (13.0, False), TEXT if enabled else DIMMED, align=1)
     elif style == DISCLOSURE:
         p.polygon([(cx - 4, cy - 3), (cx + 4, cy - 3), (cx, cy + 4)] if on else
                   [(cx - 3, cy - 4), (cx + 4, cy), (cx - 3, cy + 4)], ink)
     elif style == ROUNDED_DISCLOSURE:
-        p.round_rect((x + 2, y + 2, w - 4, h - 4), 5, 5, WHITE, True, 1)
+        p.round_rect((x + 2, y + 2, w - 4, h - 4), 5, 5, FACE, True, 1)
         p.round_rect((x + 2, y + 2, w - 4, h - 4), 5, 5, BORDER, False, 1)
         way = -1 if on else 1
         p.polyline([(cx - 4, cy - 2 * way), (cx, cy + 2 * way), (cx + 4, cy - 2 * way)], ink, 2, False)
@@ -220,7 +224,7 @@ def button(b, p, rect, title: str, font: Font, color=TEXT, image=None, enabled=T
     elif image and position == 1:
         title = ""
     if bordered:
-        face = (0.85, 0.85, 0.85, 1.0) if state else WHITE
+        face = HELD if state else FACE
         x, y, w, h = rect = bezel(rect)
         p.round_rect(rect, 6, 6, face, True, 1)
         p.round_rect(rect, 6, 6, BORDER, False, 1)
@@ -249,7 +253,7 @@ def checkbox(b, p, rect, title: str, font: Font, state: int, color=TEXT, enabled
     top = y + max(0.0, (h - 16) / 2)
     x += 1 if font[0] < 12 else 2                         # where its alignment rectangle starts
     box = (x, top + 1, 14, 14)
-    face = ACCENT if state and enabled else WHITE
+    face = ACCENT if state and enabled else FACE
     if radio:
         p.oval(box, face, True, 1)
         p.oval(box, BORDER, False, 1)
@@ -276,7 +280,7 @@ def in_table(R, v) -> bool:
     return False
 
 
-def field(b, p, rect, text: str, placeholder: str, font: Font, color=TEXT, align=0, background=WHITE,
+def field(b, p, rect, text: str, placeholder: str, font: Font, color=TEXT, align=0, background=PAPER,
           bezeled=True, selection=None, ellipsis=False, lead=0.0) -> None:
     """selection: (start, end) of a field being edited, or None; lead: room at its beginning, for a magnifying glass."""
     x, y, w, h = rect
@@ -305,11 +309,11 @@ def popup(b, p, rect, title: str, font: Font, enabled=True, color=TEXT) -> None:
     x, y, w, h = rect
     if h >= 24:
         x, y, w, h = x + 2, y + 1, w - 5, h - 4
-    p.round_rect((x, y, w, h), 5, 5, WHITE, True, 1)
+    p.round_rect((x, y, w, h), 5, 5, FACE, True, 1)
     p.round_rect((x, y, w, h), 5, 5, BORDER, False, 1)
     text_in(b, p, (x + 8, y, max(0.0, w - 26), h), title, font, color if enabled else DIMMED, ellipsis=True)
     p.polygon([(x + w - 16, y + h / 2 - 2), (x + w - 8, y + h / 2 - 2), (x + w - 12, y + h / 2 + 3)],
-              (0.35, 0.35, 0.35, 1))
+              MARK)
 
 
 def segments(b, p, rect, segs, font: Font, color=TEXT, equal=False) -> None:
@@ -319,14 +323,14 @@ def segments(b, p, rect, segs, font: Font, color=TEXT, equal=False) -> None:
     x, y, w, h = rect
     if not segs:
         return
-    p.round_rect((x, y + 1, w, h - 2), 5, 5, WHITE, True, 1)
+    p.round_rect((x, y + 1, w, h - 2), 5, 5, FACE, True, 1)
     p.round_rect((x, y + 1, w, h - 2), 5, 5, BORDER, False, 1)
     sx = x
     for i, ((label, image, _width, selected), sw) in enumerate(zip(segs, segment_widths(b, segs, font, w, equal))):
         if selected:
-            p.fill_rect((sx + 1, y + 2, sw - 2, h - 4), (0.88, 0.88, 0.88, 1))
+            p.fill_rect((sx + 1, y + 2, sw - 2, h - 4), grey(0.88, 0.5))
         if i:
-            p.polyline([(sx, y + 4), (sx, y + h - 5)], (0.78, 0.78, 0.78, 1), 1, False)
+            p.polyline([(sx, y + 4), (sx, y + h - 5)], grey(0.78, 0.45), 1, False)
         if image:
             (iw, ih), draw = image
             iw, ih = min(iw or 14, sw - 4, 18), min(ih or 14, h - 6, 18)
@@ -344,13 +348,13 @@ def slider(b, p, rect, value: float, lo: float, hi: float, vertical=False) -> No
     x, y, w, h = rect
     t = max(0.0, min(1.0, (value - lo) / (hi - lo))) if hi > lo else 0.0
     if vertical:
-        p.fill_rect((x + w / 2 - 2, y, 4, h), (0.67, 0.67, 0.67, 1))
+        p.fill_rect((x + w / 2 - 2, y, 4, h), grey(0.67, 0.42))
         knob = (x + w / 2 - 8, y + (1 - t) * (h - 16), 16, 16)
     else:
-        p.fill_rect((x, y + h / 2 - 2, w, 4), (0.67, 0.67, 0.67, 1))
+        p.fill_rect((x, y + h / 2 - 2, w, 4), grey(0.67, 0.42))
         knob = (x + t * (w - 16), y + h / 2 - 8, 16, 16)
-    p.oval(knob, WHITE, True, 1)
-    p.oval(knob, (0.6, 0.6, 0.6, 1), False, 1)
+    p.oval(knob, grey(1.0, 0.8), True, 1)
+    p.oval(knob, grey(0.6, 0.3), False, 1)
 
 
 def progress(b, p, rect, value: float, lo: float, hi: float, indeterminate=False, spinning=False) -> None:
@@ -364,11 +368,11 @@ def progress(b, p, rect, value: float, lo: float, hi: float, indeterminate=False
             a = math.pi * i / 4
             p.polyline([(cx + r * .45 * math.cos(a), cy + r * .45 * math.sin(a)),
                         (cx + r * .9 * math.cos(a), cy + r * .9 * math.sin(a))],
-                       (0.45, 0.45, 0.45, 0.25 + 0.09 * i), max(1.0, r / 6), False)
+                       grey(0.45, 0.75, 0.25 + 0.09 * i), max(1.0, r / 6), False)
         return
     bar = min(6.0, h)
     top = y + (h - bar) / 2
-    p.round_rect((x, top, w, bar), 3, 3, (0.83, 0.83, 0.83, 1), True, 1)
+    p.round_rect((x, top, w, bar), 3, 3, grey(0.83, 0.32), True, 1)
     t = 0.3 if indeterminate else max(0.0, min(1.0, (value - lo) / (hi - lo))) if hi > lo else 0.0
     if t > 0:
         p.round_rect((x, top, max(bar, w * t), bar), 3, 3, ACCENT, True, 1)
@@ -377,7 +381,7 @@ def progress(b, p, rect, value: float, lo: float, hi: float, indeterminate=False
 def scroller(b, p, rect, start: float, length: float) -> None:
     """A scroll bar; the knob covers [start, start + length] of the track (fractions)."""
     x, y, w, h = rect
-    p.fill_rect(rect, (0.965, 0.965, 0.965, 1))
+    p.fill_rect(rect, grey(0.965, 0.17))
     if length >= 1.0:
         return
     if h >= w:
@@ -386,15 +390,15 @@ def scroller(b, p, rect, start: float, length: float) -> None:
     else:
         size = max(18.0, w * length)
         knob = (x + 2 + (w - 4 - size) * (start / (1 - length) if length < 1 else 0), y + h / 2 - 4, size, 8)
-    p.round_rect(knob, 4, 4, (0.72, 0.72, 0.72, 1), True, 1)
+    p.round_rect(knob, 4, 4, grey(0.72, 0.42), True, 1)
 
 
 def stepper(b, p, rect) -> None:
     x, y, w, h = rect
-    p.round_rect((x + 2, y + 1, max(8.0, w - 4), h - 2), 4, 4, WHITE, True, 1)
+    p.round_rect((x + 2, y + 1, max(8.0, w - 4), h - 2), 4, 4, FACE, True, 1)
     p.round_rect((x + 2, y + 1, max(8.0, w - 4), h - 2), 4, 4, BORDER, False, 1)
     cx, q = x + w / 2, h / 4
-    dark = (0.35, 0.35, 0.35, 1)
+    dark = MARK
     p.polygon([(cx - 3, y + q + 2), (cx + 3, y + q + 2), (cx, y + q - 2)], dark)
     p.polygon([(cx - 3, y + 3 * q - 2), (cx + 3, y + 3 * q - 2), (cx, y + 3 * q + 2)], dark)
 
@@ -458,15 +462,15 @@ def draw_control(b, R, v, p) -> None:
         p.push(0.0, 0.0, rect)                            # (nothing of it shows beside it)
         try:
             field(b, p, rect, text, hint, v.font, color, v.alignment & 3 if v.alignment < 3 else 0,
-                  (v.background or WHITE) if back else None, bezeled=bezel,
+                  (v.background or PAPER) if back else None, bezeled=bezel,
                   selection=(s.start, s.end) if s else None, ellipsis=s is None, lead=lead(R, v))
         finally:
             p.pop()
         if v.trailing:                                    # a combo box's arrow
             x = w - v.trailing
-            p.fill_rect((x, 0.5, v.trailing - 0.5, h - 1), (0.94, 0.94, 0.94, 1.0))
+            p.fill_rect((x, 0.5, v.trailing - 0.5, h - 1), grey(0.94, 0.3))
             p.stroke_rect((x, 0.0, v.trailing, h), BORDER, 1)
-            p.polygon([(x + 6, h / 2 - 2), (w - 6, h / 2 - 2), (w - v.trailing / 2, h / 2 + 3)], (0.35, 0.35, 0.35, 1))
+            p.polygon([(x + 6, h / 2 - 2), (w - 6, h / 2 - 2), (w - v.trailing / 2, h / 2 + 3)], MARK)
     elif v.kind == "collection":
         if v.background:
             p.fill_rect(rect, v.background)

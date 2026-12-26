@@ -17,6 +17,7 @@ from .foundation import classmethod_, method, new_string, py_str, py_value
 from .foundation_collections import _equal, _new, _raise, _stop_cell, _stopped
 from .libsystem import libc
 from .objc import Runtime, call_block, host_class
+from .shades import identity
 from .textedit import char_index, u16_index, word_at, word_left, word_right
 
 host_class("NSAttributedString", "NSObject")
@@ -181,7 +182,7 @@ def _value(R: Runtime, obj: int):
                     hash(st)
                 except TypeError:
                     break
-                return name, st
+                return name, identity(st)
         if R.is_kind(obj, "NSParagraphStyle") and not R.is_kind(obj, "NSMutableParagraphStyle"):
             return "style", frozenset((k, v) for k, v in R.state.get(("props", obj), {}).items())
     return py_value(R, obj)

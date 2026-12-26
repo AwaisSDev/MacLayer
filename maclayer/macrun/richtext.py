@@ -14,6 +14,7 @@ from .attributed import AttributedText, _atext, _merged, attribute, attributes, 
 from .fonts import Face, font_face, font_size, make_font, mono_family, parse_name
 from .foundation import method, new_number, new_string, py_str
 from .foundation_collections import _raise, new_dictionary
+from .shades import Shade, identity
 from .objc import Runtime
 
 PLAIN, RTF, RTFD, HTML = "NSPlainText", "NSRTF", "NSRTFD", "NSHTML"
@@ -44,7 +45,7 @@ class Look:
         return new
 
     def key(self) -> tuple:
-        return tuple(getattr(self, k) for k in Look.__slots__)
+        return tuple(getattr(self, k) for k in Look.__slots__) + (identity(self.color), identity(self.back))
 
 
 class Builder:
@@ -115,7 +116,7 @@ class Builder:
 _TOKEN = re.compile(rb"\\([a-zA-Z]+)(-?\d+)? ?|\\'([0-9a-fA-F]{2})|\\(.)|([{}])|([^\\{}\r\n]+)|[\r\n]+", re.S)
 _SKIPPED = {"info", "stylesheet", "pict", "header", "footer", "headerl", "headerr", "footerl", "footerr", "footnote",
             "object", "themedata", "colorschememapping", "latentstyles", "datastore", "generator", "listtable",
-            "listoverridetable", "expandedcolortbl", "xmlnstbl", "fldinst", "bkmkstart", "bkmkend", "nonshppict"}
+            "listoverridetable", "xmlnstbl", "fldinst", "bkmkstart", "bkmkend", "nonshppict"}
 _SPECIAL = {"par": "\n", "line": "\u2028", "tab": "\t", "emdash": "—", "endash": "–", "lquote": "‘", "rquote": "’",
             "ldblquote": "“", "rdblquote": "”", "bullet": "•", "emspace": "\u2003", "enspace": "\u2002", "page": "\f",
             "cell": "\t", "row": "\n", "sect": "\n"}
@@ -128,7 +129,8 @@ def parse_rtf(R: Runtime, data: bytes) -> AttributedText:
     colors: List[Optional[tuple]] = []
     codec = "cp1252"
     stack: list = []
-    where = ""                               # "", "skip", "fonttbl", "colortbl", "field"
+    where = ""                               # "", "skip", "fonttbl", "colortbl", "names", "field"
+    names = [""]                             # what the system calls the colours
     font_no, name, rgb = 0, "", {}
     uc, skip = 1, 0
     field: List[str] = []                    # links of the fields we are in
@@ -194,12 +196,18 @@ def parse_rtf(R: Runtime, data: bytes) -> AttributedText:
                     colors.append((rgb.get("red", 0) / 255, rgb.get("green", 0) / 255, rgb.get("blue", 0) / 255, 1.0)
                                   if rgb else None)
                     rgb = {}
+            elif where == "names":
+                first, *rest = s.split(";")
+                names[-1] += first.strip()
+                names += [r.strip() for r in rest]
+                for i, known in enumerate(map(appkit.system_color, names[:len(colors)])):
+                    colors[i] = known or colors[i]
             else:
                 put(s)
         elif word:
             w, n = word.decode(), int(number) if number else None
             if where == "star":
-                where = "fldinst" if w == "fldinst" else "skip"
+                where = {"fldinst": "fldinst", "expandedcolortbl": "names"}.get(w, "skip")
                 if w == "fldinst" and not field:
                     field.append("")
                 continue
@@ -219,6 +227,8 @@ def parse_rtf(R: Runtime, data: bytes) -> AttributedText:
                 where = "skip"
             elif where == "colortbl":
                 rgb[w] = n or 0
+            elif where == "names":
+                names[-1] = ""                            # (the name comes behind the last of its words)
             elif w == "f" and n is not None:
                 if where == "fonttbl":
                     font_no, name = n, ""
@@ -334,7 +344,8 @@ def rtf_from(R: Runtime, a: AttributedText) -> bytes:
     last_style = None
 
     def color(obj) -> int:
-        c = tuple(_color_rgba(R, obj)[:3])
+        rgba = _color_rgba(R, obj)
+        c = tuple(rgba.light() if isinstance(rgba, Shade) else rgba)[:3], appkit.system_color_name(rgba)
         if c not in colors:
             colors.append(c)
         return colors.index(c) + 1
@@ -368,8 +379,11 @@ def rtf_from(R: Runtime, a: AttributedText) -> bytes:
         body.append(piece)
     table = "".join(f"\\f{i}\\f{'modern' if mono_family(parse_name(n).family) else 'swiss'}\\fcharset0 {n};"
                     for i, n in enumerate(fonts or ["Helvetica"]))
-    palette = "".join("\\red%d\\green%d\\blue%d;" % tuple(round(v * 255) for v in c) for c in colors)
+    palette = "".join("\\red%d\\green%d\\blue%d;" % tuple(round(v * 255) for v in c) for c, _name in colors)
     head = "{\\rtf1\\ansi\\ansicpg1252\\cocoartf2580\n{\\fonttbl" + table + "}\n{\\colortbl;" + palette + "}\n"
+    if any(name for _c, name in colors):
+        named = "".join(f"\\cssrgb\\cname {name};" if name else ";" for _c, name in colors)
+        head += "{\\*\\expandedcolortbl;" + named + "}\n"
     return (head + "\n".join(body) + "}").encode("ascii", "replace")
 
 

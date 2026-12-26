@@ -21,6 +21,10 @@
   contents of files are not searched.
 - `openURL:` for a file whose name has spaces opens that file.
 - Programs made with `maclayer wrap` have what `hdiutil`, `cpio` and `pkgutil` need; without it these stopped there.
+- The dark look: programs can choose it (`NSAppearance`) for themselves, a window or a view, and `MACLAYER_APPEARANCE=dark` (or `system`: as
+  Windows is) gives it to all. System colours, colours and pictures of asset catalogs, the controls that MacLayer draws, title bars and
+  rich text that names system colours go with it.
+- `fittingSize` of a label that is to be so wide is as high as its text is then.
 - `URLForDirectory:inDomain:…` knows every folder and domain. Before, it said that the Trash was the user's own folder, so programs that leave
   the Trash out found nothing there.
 - When a program has ended, its process ends at once. On Windows an app could crash after it was quit, though rarely.

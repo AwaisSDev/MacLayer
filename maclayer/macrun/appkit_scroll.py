@@ -15,13 +15,14 @@ from .appkit_extras import APPKIT_MODULES, FRAME_HOOKS, _color_rgba, bag_value, 
 from .foundation import method, post_notification
 from .foundation_collections import _cls_new
 from .objc import Runtime, host_class
+from .shades import grey
 
 APPKIT_MODULES.add("appkit_scroll")
 for _n, _s in (("NSRulerView", "NSView"), ("NSRulerMarker", "NSObject")):
     host_class(_n, _s)
 
 BAR = 15.0
-WHITE = (1.0, 1.0, 1.0, 1.0)
+PAPER = grey(1.0, 0.118)
 
 
 class ScrollState:
@@ -587,7 +588,7 @@ def _clip_set_background(R, obj, sel):
 
 @method("NSClipView", "backgroundColor")
 def _clip_background(R, obj, sel):
-    R.ret(bag_value(R, obj, "backgroundColor") or appkit._color(R, WHITE))
+    R.ret(bag_value(R, obj, "backgroundColor") or appkit._color(R, PAPER))
 
 
 @method("NSClipView", "drawsBackground")
@@ -945,7 +946,7 @@ def _draw_scroll(R, v, p) -> None:
 def _draw_clip(R, v, p) -> None:
     if bag_value(R, v.obj, "drawsBackground", 1) & 0xFF:
         color = bag_value(R, v.obj, "backgroundColor")
-        p.fill_rect((0.0, 0.0, v.frame[2], v.frame[3]), _color_rgba(R, color) if color else WHITE)
+        p.fill_rect((0.0, 0.0, v.frame[2], v.frame[3]), _color_rgba(R, color) if color else PAPER)
 
 
 def _draw_scroller(R, v, p) -> None:

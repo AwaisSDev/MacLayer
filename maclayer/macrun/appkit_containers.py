@@ -18,6 +18,7 @@ from .foundation import new_array, new_string, post_notification, py_str
 from .foundation_collections import _items
 from .nibarchive import ObjectRef
 from .objc import Runtime, classmethod_, host_class, method
+from .shades import grey
 
 APPKIT_MODULES.add("appkit_containers")
 NOT_FOUND = 0x7FFFFFFFFFFFFFFF
@@ -412,7 +413,7 @@ def _split_thickness(R, obj, sel):
 
 @method("NSSplitView", "dividerColor")
 def _split_color(R, obj, sel):
-    R.ret(appkit._color(R, (0.82, 0.82, 0.82, 1.0) if split(R, obj).style == 2 else (0.0, 0.0, 0.0, 0.0)))
+    R.ret(appkit._color(R, grey(0.82, 0.3) if split(R, obj).style == 2 else (0.0, 0.0, 0.0, 0.0)))
 
 
 @method("NSSplitView", "arrangedSubviews")
@@ -529,11 +530,11 @@ def _split_draw_divider(R, obj, sel):
         fill_rect(R, r, color)
     if s.style == 1:                                      # the dimple that says it can be dragged
         x, y, w, h = r
-        fill_rect(R, (x + w / 2 - 2, y + h / 2 - 2, 4.0, 4.0), (0.6, 0.6, 0.6, 1.0))
+        fill_rect(R, (x + w / 2 - 2, y + h / 2 - 2, 4.0, 4.0), grey(0.6, 0.5))
     elif s.style == 3:
         x, y, w, h = r
         for edge in ((x, y, 1.0, h), (x + w - 1, y, 1.0, h)) if s.vertical else ((x, y, w, 1.0), (x, y + h - 1, w, 1.0)):
-            fill_rect(R, edge, (0.75, 0.75, 0.75, 1.0))
+            fill_rect(R, edge, grey(0.75, 0.3))
 
 
 def _draw_split(R: Runtime, v, p) -> None:
@@ -1075,7 +1076,7 @@ def _tabs_mouse(R, obj, sel):
 
 
 def _draw_tabs(R: Runtime, v, p) -> None:
-    from .gui.draw import BORDER, WHITE, text_in
+    from .gui.draw import BORDER, FACE, WHITE, text_in
 
     t = tabs(R, v.obj)
     w, h = v.frame[2:]
@@ -1084,14 +1085,14 @@ def _draw_tabs(R: Runtime, v, p) -> None:
                LINE: (0, 0, w, h)}.get(t.type, (7, 7, w - 14, h - 14))
         radius = 0 if t.type == LINE else 5
         if t.type != LINE:
-            p.round_rect(box, radius, radius, (0.9, 0.9, 0.9, 1.0), True, 1)
-        p.round_rect(box, radius, radius, (0.82, 0.82, 0.82, 1.0), False, 1)
+            p.round_rect(box, radius, radius, grey(0.9, 0.23), True, 1)
+        p.round_rect(box, radius, radius, grey(0.82, 0.3), False, 1)
     rects = tab_rects(R, v.obj)
     if not rects:
         return
     x0, y0 = rects[0][2][:2]
     whole = (x0, y0, sum(r[2] for _i, _l, r in rects), 22.0)
-    p.round_rect(whole, 5, 5, WHITE, True, 1)
+    p.round_rect(whole, 5, 5, FACE, True, 1)
     p.round_rect(whole, 5, 5, BORDER, False, 1)
     b = gui(R)
     for n, (item, label, r) in enumerate(rects):
@@ -1099,8 +1100,8 @@ def _draw_tabs(R: Runtime, v, p) -> None:
         if chosen:
             p.round_rect((r[0] + 1, r[1] + 1, r[2] - 2, r[3] - 2), 4, 4, (0.05, 0.48, 1.0, 1.0), True, 1)
         elif n and rects[n - 1][0] != t.selected:
-            p.polyline([(r[0], r[1] + 4), (r[0], r[1] + 17)], (0.82, 0.82, 0.82, 1), 1, False)
-        text_in(b, p, (r[0] + 4, r[1], r[2] - 8, r[3]), label, (13.0, False), WHITE if chosen else (0, 0, 0, .85),
+            p.polyline([(r[0], r[1] + 4), (r[0], r[1] + 17)], grey(0.82, 0.45), 1, False)
+        text_in(b, p, (r[0] + 4, r[1], r[2] - 8, r[3]), label, (13.0, False), WHITE if chosen else grey(0.0, 1.0, 0.85),
                 align=1, ellipsis=True)
 
 
@@ -1493,7 +1494,7 @@ def _box_get(R, obj, sel):
     if sel == "fillColor" and not b.fill:
         return R.ret(appkit._color(R, (0.0, 0.0, 0.0, 0.0)))
     if sel == "borderColor" and not b.border_color:
-        return R.ret(appkit._color(R, (0.0, 0.0, 0.0, 0.42)))
+        return R.ret(appkit._color(R, grey(0.0, 1.0, 0.42)))
     R.ret(int({"contentView": b.content, "boxType": b.type, "borderType": b.border, "titlePosition": b.title_position,
                "isTransparent": b.transparent, "fillColor": b.fill, "borderColor": b.border_color}.get(
                    sel, bag_value(R, obj, sel))))
@@ -1597,14 +1598,14 @@ def _draw_box(R: Runtime, v, p) -> None:
         c = R.state.get(obj) if obj else None
         return c if isinstance(c, tuple) and len(c) == 4 else default
     if b.type == SEPARATOR:
-        color = (0.8, 0.8, 0.8, 1.0)
+        color = grey(0.8, 0.3)
         p.fill_rect((0.0, h / 2 - 0.5, w, 1.0) if w >= h else (w / 2 - 0.5, 0.0, 1.0, h), color)
         return
     top = _title_height(b)
     if not b.transparent:
         if b.type == CUSTOM:
             frame = (0.0, top, w, h - top)
-            fill, line = rgba(b.fill, None), rgba(b.border_color, (0.0, 0.0, 0.0, 0.42))
+            fill, line = rgba(b.fill, None), rgba(b.border_color, grey(0.0, 1.0, 0.42))
             inset = b.border_width / 2 if b.border else 0.0
             frame = (inset, top + inset, max(0.0, w - 2 * inset), max(0.0, h - top - 2 * inset))
             if fill and fill[3]:
@@ -1616,10 +1617,10 @@ def _draw_box(R: Runtime, v, p) -> None:
                 p.round_rect(frame, b.radius, b.radius, line, False, b.border_width)
         elif b.border:
             frame = (0.5, top + 0.5, w - 1, h - top - 1)
-            p.round_rect(frame, 5, 5, (0.9, 0.9, 0.9, 1.0), True, 1)
-            p.round_rect(frame, 5, 5, (0.83, 0.83, 0.83, 1.0), False, 1)
+            p.round_rect(frame, 5, 5, grey(0.9, 0.23), True, 1)
+            p.round_rect(frame, 5, 5, grey(0.83, 0.3), False, 1)
     if top:
-        text_in(gui(R), p, (7.0, 0.0, max(0.0, w - 14), top), b.title, b.title_font, (0.0, 0.0, 0.0, 0.85), ellipsis=True)
+        text_in(gui(R), p, (7.0, 0.0, max(0.0, w - 14), top), b.title, b.title_font, grey(0.0, 1.0, 0.85), ellipsis=True)
 
 
 appkit.HOST_DRAW.update({"split": _draw_split, "tabs": _draw_tabs, "box": _draw_box})

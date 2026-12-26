@@ -62,6 +62,9 @@ def page(R: Runtime, web: int) -> Page:
 
 def _pieces(R: Runtime, web: int) -> Page:
     """The page with its views: a text view in a scroll view."""
+    from .appearance import named
+    from .shades import LIGHT
+
     p = page(R, web)
     v = view(R, web)
     if not p.text:
@@ -77,6 +80,7 @@ def _pieces(R: Runtime, web: int) -> Page:
         R.state[helper] = web
         R.send(p.text, "setDelegate:", helper)
         R.send(p.scroll, "setDocumentView:", p.text)
+        R.send(p.scroll, "setAppearance:", named(R, LIGHT))          # (a page is black on white, unless it says otherwise)
         R.send(web, "addSubview:", p.scroll)
     return p
 

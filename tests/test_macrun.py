@@ -1168,6 +1168,33 @@ def test_gui_apps_and_spotlight(tmp_path):
 
 
 @pytest.mark.skipif(not HAVE_PIL, reason="needs Pillow")
+def test_gui_looks(tmp_path):
+    """The light and the dark look: of the program, and of a view that has its own; colours that are asked for or drawn give what
+    belongs to it, and views and observers are told."""
+    from PIL import Image
+
+    shots = [tmp_path / f"{n}.png" for n in ("light", "dark", "own", "again")]
+    steps = "wait:300;shot:{};click:Dark;wait:300;shot:{};click:Mine;wait:300;shot:{};click:System;wait:300;shot:{}"
+    assert gui_test("looks", steps.format(*(guest_path_str(s) for s in shots))) == [
+        "light light 1", "fits 1 1 1", "onetwo 0 1", "onetwo 0 1",
+        "observed dark", "plain now dark drawing dark", "kept now dark drawing dark", "1.00 0.20 0.00", "inside 0.00", "best 1 1",
+        "kept now light drawing light", "dark light",
+        "observed light", "plain now light drawing light", "light"]
+    red, green, white, black, paper = (255, 0, 0), (0, 255, 0), (255, 255, 255), (0, 0, 0), (30, 30, 30)
+
+    def seen(im):
+        # (the title bar; the window; two views: their colour, text, background; a picture; the faces of a button and a field)
+        at = [(300, 5), (350, 290)] + [(x + dx, y) for x in (0, 100) for dx, y in ((10, 118), (30, 118), (50, 95))] + [(220, 100), (30, 200), (290, 278)]
+        return [im.getpixel(p)[:3] for p in at]
+    light, dark, own, again = (seen(Image.open(s).convert("RGB")) for s in shots)
+    assert light[1:9] == [(236, 236, 236), red, black, white, red, black, white, red] and light[10] == white
+    assert dark[1:9] == [(50, 50, 50), green, white, paper, green, white, paper, green] and dark[10] == paper
+    assert dark[0][0] < 80 < light[0][0] and dark[9][0] < 120 < light[9][0]
+    assert own == dark[:5] + light[5:8] + dark[8:]
+    assert again == light
+
+
+@pytest.mark.skipif(not HAVE_PIL, reason="needs Pillow")
 def test_gui_alerts():
     """An alert with a view of the program's and a checkbox is a panel; one as a sheet; one of text alone is the host's dialog."""
     assert gui_test("alerts", "wait:800;keys:Second;click:Always do this;click:Rename;wait:300;answer:No;click:Cancel;wait:300") == [

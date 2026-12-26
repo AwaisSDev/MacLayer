@@ -14,6 +14,7 @@
 | `MACLAYER_KEYCHAIN` | A file for the keychain. On Windows it is kept, under Windows' protection, without this; elsewhere it is forgotten when the program ends |
 | `MACLAYER_KEEP=1` | Programs that an app started in the background stay when it ends, as on a Mac |
 | `MACLAYER_NO_OPEN=1` | Links and files are not given to the browser and other Windows programs |
+| `MACLAYER_APPEARANCE` | How apps look that leave it to the system: `light` (without this), `dark`, or `system`, as Windows is set |
 | `MACLAYER_SCREEN` | The size of the screen that programs see off-screen, such as `1440x900` |
 
 ## When something does not work

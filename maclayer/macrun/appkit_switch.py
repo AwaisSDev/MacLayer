@@ -6,6 +6,7 @@ from . import appkit
 from .appkit import Runtime, perform_action, view
 from .appkit_extras import APPKIT_MODULES, bag_value
 from .objc import host_class, method
+from .shades import shade
 
 APPKIT_MODULES.add("appkit_switch")
 host_class("NSSwitch", "NSControl")
@@ -82,7 +83,7 @@ def _draw(R: Runtime, v, p) -> None:
     x, y = (v.frame[2] - bw) / 2, (v.frame[3] - bh) / 2
     r = bh / 2
     fade = 1.0 if v.enabled else 0.45
-    face = (*draw.ACCENT[:3], fade) if v.state == 1 else (0.75, 0.75, 0.77, fade)
+    face = (*draw.ACCENT[:3], fade) if v.state == 1 else (*shade((0.75, 0.75, 0.77), (0.35, 0.35, 0.37)), fade)
     p.round_rect((x, y, bw, bh), r, r, face, True, 1)
     knob = bh - 4
     at = x + (bw - knob - 2 if v.state == 1 else 2 if v.state == 0 else (bw - knob) / 2)

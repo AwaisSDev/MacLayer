@@ -22,6 +22,8 @@ from .foundation import new_array, new_string, py_str
 from .foundation_collections import _cls_new, _new
 from .libsystem import libc
 from .objc import _HOST_CLASSES, Runtime, call_block, classmethod_, host_class, message_fallback, method
+from . import shades
+from .shades import Shade, grey, shade
 
 _CLASSES = [
     ("NSStatusBar", "NSObject"), ("NSStatusItem", "NSObject"), ("NSStatusBarButton", "NSButton"),
@@ -118,6 +120,8 @@ class ImageState:
         self.path: Optional[str] = None
         self.data: Optional[bytes] = None
         self.rendition = None              # an asset catalog rendition
+        self.dark = None                   # the one for the dark look, if there is one: an ImageState
+        self.drawn_in = ""                 # the look its handler drew it in
         self.rgba: Optional[Tuple[int, int, bytes]] = None
         self.loaded = False
         self.scale = 1.0                   # pixels for a point, as the file says
@@ -128,6 +132,15 @@ class ImageState:
         self.symbol = ""                   # drawn by symbols.py
         self.point_size = 13.0             # a symbol's
         self.pending = 0                   # the representation it shows (see appkit_bitmaps)
+
+    def pixels(self) -> Optional[Tuple[int, int, bytes]]:
+        """Those of its rendition."""
+        if self.rgba is None:
+            try:
+                self.rgba = self.rendition.rgba()
+            except Exception:  # noqa: BLE001 - one that cannot be read
+                pass
+        return self.rgba
 
 
 def _img(R: Runtime, obj: int) -> ImageState:
@@ -188,6 +201,8 @@ def _resolution(im) -> float:
 
 def image_rgba(R: Runtime, obj: int) -> Optional[Tuple[int, int, bytes]]:
     st = _img(R, obj)
+    if st.dark is not None and shades.is_dark():
+        return st.dark.pixels()
     if st.pending:
         from .appkit_bitmaps import rep, rep_pixels
 
@@ -195,7 +210,8 @@ def image_rgba(R: Runtime, obj: int) -> Optional[Tuple[int, int, bytes]]:
             return st.rgba
         st.rgba = rep_pixels(R, st.pending)                # (the program may have changed its buffer)
         return st.rgba
-    if st.handler and st.rgba is None:
+    if st.handler and (st.rgba is None or st.drawn_in != shades.name()):
+        st.drawn_in = shades.name()
         from .appkit_drawing import draw_with_handler
 
         draw_with_handler(R, st)
@@ -208,10 +224,7 @@ def image_rgba(R: Runtime, obj: int) -> Optional[Tuple[int, int, bytes]]:
     if not st.loaded:
         st.loaded = True
         if st.rendition is not None:
-            try:
-                st.rgba = st.rendition.rgba()
-            except Exception:  # noqa: BLE001
-                st.rgba = None
+            st.pixels()
         else:
             data = st.data
             if data is None and st.path:
@@ -352,13 +365,16 @@ def _app_icon(R: Runtime) -> Optional[ImageState]:
 
 def _from_catalog(cat, name: str, as_name: str) -> Optional[ImageState]:
     try:
-        rend = cat.image(name)
+        rend, dark = cat.image(name), cat.image(name, appearance="dark")
     except Exception:  # noqa: BLE001
-        rend = None
+        rend = dark = None
     if rend is None:
         return None
     st = ImageState(as_name)
     st.rendition = rend
+    if dark is not None and dark.appearance != rend.appearance:
+        st.dark = ImageState(as_name)
+        st.dark.rendition = dark
     scale = float(getattr(rend, "scale", 1) or 1)
     st.size = (rend.width / scale, rend.height / scale)
     st.template = bool(getattr(rend, "is_template", False))
@@ -666,7 +682,7 @@ def draw_image(R: Runtime, obj: int, device_rect, painter, alpha: float = 1.0, t
         return
     w, h, data = _with_caps(_img(R, obj), px, *device_rect[2:])
     if _img(R, obj).template or shape:
-        data = _tinted(data, tint or (0.0, 0.0, 0.0, 0.85))
+        data = _tinted(data, tint or grey(0.0, 1.0, 0.85))
     painter.image(device_rect, w, h, data, alpha)
 
 
@@ -1517,11 +1533,6 @@ def _app_menus(R, obj, sel):
     R.ret(R.state.get(("menu", sel, obj), 0))
 
 
-@_new("NSApplication", "effectiveAppearance", "appearance")
-def _app_appearance(R, obj, sel):
-    R.ret(_appearance(R, "NSAppearanceNameAqua"))
-
-
 @_new("NSApplication", "presentationOptions", "currentSystemPresentationOptions")
 def _app_presentation(R, obj, sel):
     R.ret(0)
@@ -1851,60 +1862,6 @@ def _dc_autosave(R, obj, sel):
     R.ret_d(0.0)
 
 
-def _appearance(R: Runtime, name: str) -> int:
-    cache = R.data_cells.setdefault("appearances", {})
-    if name not in cache:
-        obj = R.alloc(R.host("NSAppearance"))
-        R.state[obj] = name
-        cache[name] = obj
-    return cache[name]
-
-
-@_cls_new("NSAppearance", "appearanceNamed:")
-def _appearance_named(R, cls, sel):
-    R.ret(_appearance(R, py_str(R, R.x(2)) if R.x(2) else "NSAppearanceNameAqua"))
-
-
-@_cls_new("NSAppearance", "currentAppearance", "currentDrawingAppearance")
-def _appearance_current(R, cls, sel):
-    R.ret(_appearance(R, "NSAppearanceNameAqua"))
-
-
-@_cls_new("NSAppearance", "setCurrentAppearance:")
-def _appearance_set_current(R, cls, sel):
-    pass
-
-
-@_new("NSAppearance", "name")
-def _appearance_name(R, obj, sel):
-    R.ret(new_string(R, R.state.get(obj, "NSAppearanceNameAqua")))
-
-
-@_new("NSAppearance", "bestMatchFromAppearancesWithNames:")
-def _appearance_best(R, obj, sel):
-    from .foundation_collections import _items
-
-    names = _items(R, R.x(2))
-    mine = R.state.get(obj, "NSAppearanceNameAqua")
-    R.ret(next((n for n in names if py_str(R, n) == mine), names[0] if names else 0))
-
-
-@_new("NSAppearance", "performAsCurrentDrawingAppearance:")
-def _appearance_perform(R, obj, sel):
-    call_block(R, R.x(2))
-
-
-@_new("NSAppearance", "allowsVibrancy")
-def _appearance_vibrancy(R, obj, sel):
-    R.ret(0)
-
-
-@_new("NSView", "effectiveAppearance", "appearance")
-@_new("NSWindow", "effectiveAppearance", "appearance")
-def _view_appearance(R, obj, sel):
-    R.ret(_appearance(R, "NSAppearanceNameAqua"))
-
-
 @_cls_new("NSHelpManager", "sharedHelpManager")
 def _help_manager(R, cls, sel):
     R.ret(R.data_cells.get("help") or R.data_cells.setdefault("help", R.alloc(R.by_addr[cls])))
@@ -1939,7 +1896,7 @@ def _tracking_init(R, obj, sel):
     R.ret(obj)
 
 
-@_new("NSView", "addTrackingArea:", "removeTrackingArea:", "updateTrackingAreas", "setCanDrawSubviewsIntoLayer:", "setAppearance:",
+@_new("NSView", "addTrackingArea:", "removeTrackingArea:", "updateTrackingAreas", "setCanDrawSubviewsIntoLayer:",
       "setAccessibilityLabel:", "setAccessibilityIdentifier:", "setAccessibilityElement:", "setAccessibilityRole:",
       "setFocusRingType:", "setToolTip:", "setPostsFrameChangedNotifications:", "setPostsBoundsChangedNotifications:",
       "setUserInterfaceLayoutDirection:", "setMenu:", "scrollRectToVisible:",
@@ -2085,9 +2042,15 @@ host_class("CADisplayLink", "NSObject")
 
 @_cls_new("NSColor", "colorWithName:dynamicProvider:")
 def _color_dynamic(R, cls, sel):
-    block = R.x(3)
-    color = call_block(R, block, _appearance(R, "NSAppearanceNameAqua")) if block else 0
-    R.ret(color or appkit._color(R, (0.0, 0.0, 0.0, 1.0)))
+    from .appearance import named
+
+    block = R.m.call(R.m.stub_for("__Block_copy"), R.x(3)) if R.x(3) else 0
+
+    def asked(look: str) -> tuple:
+        with shades.under(look):
+            color = R.state.get(call_block(R, block, named(R, look))) if block else None
+        return tuple(color)[:4] if isinstance(color, tuple) and len(color) == 4 else (0.0, 0.0, 0.0, 1.0)
+    R.ret(appkit._color(R, Shade(asked(shades.LIGHT), lambda: asked(shades.DARK))))
 
 
 @_cls_new("NSColor", "colorNamed:", "colorNamed:bundle:")
@@ -2095,11 +2058,11 @@ def _color_named(R, cls, sel):
     name = py_str(R, R.x(2)) if R.x(2) else ""
     for cat in _catalogs(R):
         try:
-            rgba = cat.color(name)
+            rgba, dark = cat.color(name), cat.color(name, "dark")
         except Exception:  # noqa: BLE001
             rgba = None
         if rgba is not None:
-            return R.ret(appkit._color(R, rgba))
+            return R.ret(appkit._color(R, rgba if dark == rgba else Shade(rgba, dark)))
     R.ret(0)
 
 
@@ -2146,7 +2109,7 @@ def _font_glyph_count(R, obj, sel):
       "setHasShadow:", "setMovableByWindowBackground:", "setTitleVisibility:", "setTitlebarAppearsTransparent:",
       "setToolbar:", "setRepresentedURL:", "setRepresentedFilename:", "setDocumentEdited:", "setCanHide:",
       "setDisplaysWhenScreenProfileChanges:", "setSharingType:", "setAutorecalculatesKeyViewLoop:",
-      "setInitialFirstResponder:", "setAppearance:", "setAlphaValue:", "setIgnoresMouseEvents:", "invalidateShadow",
+      "setInitialFirstResponder:", "setAlphaValue:", "setIgnoresMouseEvents:", "invalidateShadow",
       "setContentMinSize:", "setContentMaxSize:", "setMinSize:", "setMaxSize:", "setLevel:", "setMovable:",
       "setShowsResizeIndicator:", "setStyleMask:", "setDelegateForTabs:", "useOptimizedDrawing:",
       "setAutodisplay:", "disableCursorRects", "enableCursorRects", "setAcceptsMouseMovedEvents:")
@@ -2359,7 +2322,7 @@ for _cls in ("NSView", "NSWindow", "NSMenuItem", "NSMenu"):
         R.ret(bag_value(R, obj, sel))
 
 
-for _what, _default in (("autoresizesSubviews", 1), ("focusRingType", 0), ("appearance", 0),
+for _what, _default in (("autoresizesSubviews", 1), ("focusRingType", 0),
                         ("accessibilityLabel", 0)):
     @_new("NSView", _what)
     def _view_kept(R, obj, sel, _default=_default):
@@ -2424,7 +2387,7 @@ def _color_rgba(R: Runtime, color: int):
 
 @classmethod_("NSColor", "alternatingContentBackgroundColors", "controlAlternatingRowBackgroundColors")
 def _alternating_colors(R, cls, sel):
-    R.ret(new_array(R, [appkit._color(R, (1.0, 1.0, 1.0, 1.0)), appkit._color(R, (0.957, 0.961, 0.961, 1.0))]))
+    R.ret(new_array(R, [appkit._color(R, grey(1.0, 0.118)), appkit._color(R, shade((0.957, 0.961, 0.961, 1.0), (1.0, 1.0, 1.0, 0.05)))]))
 
 
 @_new("NSWindow", "firstResponder")

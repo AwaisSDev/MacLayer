@@ -18,6 +18,7 @@ from .foundation import classmethod_, method, new_array, post_notification, py_s
 from .foundation_collections import _items, _stop_cell, _stopped
 from .graphics import ScaledPainter, scale_of
 from .objc import _HOST_CLASSES, Runtime, call_block, host_class
+from .shades import grey
 from .textlayout import ASCENT, FAR, Layout, default_line_height
 
 APPKIT_MODULES.add("appkit_textkit")
@@ -279,7 +280,7 @@ def draw_attachment(R: Runtime, p, obj: int, rect, index: int) -> None:
     if img:
         draw_image(R, img, rect, p)
     elif bag_value(R, obj, "fileWrapper"):
-        p.round_rect(rect, 4, 4, (0.8, 0.8, 0.8, 1.0), True, 1)
+        p.round_rect(rect, 4, 4, grey(0.8, 0.35), True, 1)
 
 
 @method("NSTextAttachmentCell", "cellSize")

@@ -18,6 +18,7 @@ from .foundation import new_array, new_string, post_notification, py_str
 from .foundation_collections import _items, new_dictionary
 from .nibarchive import ObjectRef
 from .objc import Runtime, classmethod_, data_provider, host_class, method
+from .shades import grey
 
 APPKIT_MODULES.add("appkit_toolbar")
 HEIGHT, HEIGHT_WITH_LABELS = 38.0, 54.0
@@ -351,8 +352,8 @@ def _draw_bar(R: Runtime, v, p) -> None:
     from .gui.draw import text_in
 
     w, h = v.frame[2:]
-    p.fill_rect((0.0, 0.0, w, h), (0.88, 0.88, 0.88, 1.0))
-    p.fill_rect((0.0, h - 1, w, 1.0), (0.78, 0.78, 0.78, 1.0))
+    p.fill_rect((0.0, 0.0, w, h), grey(0.88, 0.22))
+    p.fill_rect((0.0, h - 1, w, 1.0), grey(0.78, 0.1))
     obj = R.state.get(("bar-toolbar", v.obj), 0)
     if not obj:
         return
@@ -364,13 +365,13 @@ def _draw_bar(R: Runtime, v, p) -> None:
     for i in t.shown:
         if t.selected and toolbar_item(R, i).ident == t.selected:
             x, iw = R.state.get(("toolbar-item-at", i), (0.0, 0.0))
-            p.round_rect((x - 2, 3.0, iw + 4, top - 6), 5, 5, (0.8, 0.8, 0.8, 1.0), True, 1)
+            p.round_rect((x - 2, 3.0, iw + 4, top - 6), 5, 5, grey(0.8, 0.36), True, 1)
     for text, x, iw, enabled in captions:
         if text is None:
-            p.fill_rect((x, 8.0, 1.0, top - 16), (0.75, 0.75, 0.75, 1.0))
+            p.fill_rect((x, 8.0, 1.0, top - 16), grey(0.75, 0.4))
         else:
             text_in(gui(R), p, (x - 20.0, top - 18.0, iw + 40.0, 14.0), text, (11.0, False),
-                    (0.0, 0.0, 0.0, 0.75 if enabled else 0.35), align=1)
+                    grey(0.0, 1.0, 0.75 if enabled else 0.35), align=1)
 
 
 appkit.HOST_DRAW["toolbar"] = _draw_bar

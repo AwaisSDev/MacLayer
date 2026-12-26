@@ -21,6 +21,7 @@ from .foundation import method, new_array, new_number, new_string, post_notifica
 from .foundation_collections import _items, _new, new_dictionary
 from .autolayout import settled
 from .objc import _HOST_CLASSES, Runtime, host_class
+from .shades import grey, shade
 from .textedit import Editor, paragraph, word_at
 
 APPKIT_MODULES.add("appkit_textview")
@@ -28,8 +29,8 @@ for _n, _s in (("__NSTextUndo", "NSObject"), ("NSTextFinder", "NSObject")):
     if _n not in _HOST_CLASSES:
         host_class(_n, _s)
 
-SELECTED, INACTIVE = (0.70, 0.84, 1.0, 1.0), (0.86, 0.86, 0.86, 1.0)
-BLACK, WHITE = (0.0, 0.0, 0.0, 1.0), (1.0, 1.0, 1.0, 1.0)
+SELECTED, INACTIVE = shade((0.70, 0.84, 1.0, 1.0), (0.247, 0.388, 0.545, 1.0)), grey(0.86, 0.275)
+INK, PAPER = grey(0.0, 1.0), grey(1.0, 0.118)
 CHARACTER, WORD, PARAGRAPH = range(3)                    # NSSelectionGranularity
 
 
@@ -572,10 +573,10 @@ def draw(R: Runtime, v, p) -> None:
             elif own:
                 own(p, ox, oy - top, a, b)
             else:
-                m.draw(p, ox, oy - top, a, b, BLACK)
+                m.draw(p, ox, oy - top, a, b, INK)
         if ink_of and e.start != e.end and e.focused and not printed:
             ink = _color_rgba(R, ink_of)
-            if ink != BLACK:
+            if ink != INK:
                 for x, yy, ww, hh in lay.rects(max(a, e.start), min(b, e.end)):
                     p.push(ox + x, oy + yy - top, (ox + x, oy + yy - top, ww, hh))
                     m.layout().draw(p, -x, -yy + top, max(a, e.start), min(b, e.end), ink,
@@ -583,15 +584,15 @@ def draw(R: Runtime, v, p) -> None:
                     p.pop()
     if e.marked:
         for x, yy, ww, hh in lay.rects(*e.marked):
-            p.fill_rect((ox + x, oy + yy - top + hh - 2, ww, 1.0), BLACK)
+            p.fill_rect((ox + x, oy + yy - top + hh - 2, ww, 1.0), INK)
     if e.focused and e.editable and e.start == e.end and _key(R, v) and not printed:
         x, yy, ww, hh = e.caret_rect(e.head)
         color = bag_value(R, obj, "insertionPointColor")
         if _own(R, obj, "drawInsertionPointInRect:color:turnedOn:"):
-            R.send(obj, "drawInsertionPointInRect:color:turnedOn:", color or appkit._color(R, BLACK), 1,
+            R.send(obj, "drawInsertionPointInRect:color:turnedOn:", color or appkit._color(R, INK), 1,
                    fargs=(x, yy - top, ww, hh))
         else:
-            p.fill_rect((x, yy - top, ww, hh), _color_rgba(R, color) if color else BLACK)
+            p.fill_rect((x, yy - top, ww, hh), _color_rgba(R, color) if color else INK)
 
 
 appkit.HOST_DRAW["textview"] = draw
@@ -614,14 +615,14 @@ def _key(R: Runtime, v) -> bool:
 
 def background(R: Runtime, obj: int):
     c = bag_value(R, obj, "backgroundColor")
-    return _color_rgba(R, c) if c else WHITE
+    return _color_rgba(R, c) if c else PAPER
 
 
 @method("NSTextView", "drawInsertionPointInRect:color:turnedOn:")
 def _tv_draw_caret(R, obj, sel):
     p = appkit.painter(R)
     if p is not None and R.x(3) & 0xFF:
-        p.fill_rect(appkit.device_rect(R, appkit.rect_args(R)), _color_rgba(R, R.x(2)) if R.x(2) else BLACK)
+        p.fill_rect(appkit.device_rect(R, appkit.rect_args(R)), _color_rgba(R, R.x(2)) if R.x(2) else INK)
 
 
 @method("NSTextView", "drawViewBackgroundInRect:")
