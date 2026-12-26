@@ -24,6 +24,9 @@
 - The dark look: programs can choose it (`NSAppearance`) for themselves, a window or a view, and `MACLAYER_APPEARANCE=dark` (or `system`: as
   Windows is) gives it to all. System colours, colours and pictures of asset catalogs, the controls that MacLayer draws, title bars and
   rich text that names system colours go with it.
+- Views that have only `updateLayer` are asked for it, and get a layer if they need one; a table tells its heading (`setTableView:`).
+- `NSNumberFormatter` is new: exact decimals (`NSDecimalNumber`), rounding modes, significant digits, patterns (`#,##0.00`), currencies,
+  and the separators of the locale.
 - `fittingSize` of a label that is to be so wide is as high as its text is then.
 - `URLForDirectory:inDomain:…` knows every folder and domain. Before, it said that the Trash was the user's own folder, so programs that leave
   the Trash out found nothing there.

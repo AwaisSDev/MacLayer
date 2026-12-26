@@ -84,11 +84,30 @@ extern const char *DADiskGetBSDName(id);
 extern NSString *const kDADiskDescriptionVolumeKindKey, *const kDADiskDescriptionMediaSizeKey, *const kDADiskDescriptionVolumePathKey;
 
 extern id objc_getClass(const char *);
+@interface NSNumber (Doubles)
++ (NSNumber *)numberWithDouble:(double)d;
+- (double)doubleValue;
+@end
 @interface NSObject (Decimals)
 + (id)decimalNumberWithString:(NSString *)s;
 + (id)decimalNumberHandlerWithRoundingMode:(NSUInteger)m scale:(short)s raiseOnExactness:(BOOL)a raiseOnOverflow:(BOOL)b
                           raiseOnUnderflow:(BOOL)c raiseOnDivideByZero:(BOOL)d;
 - (id)decimalNumberByRoundingAccordingToBehavior:(id)b;
++ (id)localeWithLocaleIdentifier:(NSString *)s;
+- (NSString *)stringFromNumber:(id)n;
+- (id)numberFromString:(NSString *)s;
+- (BOOL)getObjectValue:(id *)o forString:(NSString *)s errorDescription:(id *)e;
+- (void)setLocale:(id)l;
+- (void)setNumberStyle:(NSUInteger)n;
+- (void)setMaximumFractionDigits:(NSUInteger)n;
+- (void)setMaximumSignificantDigits:(NSUInteger)n;
+- (void)setUsesSignificantDigits:(BOOL)b;
+- (void)setGeneratesDecimalNumbers:(BOOL)b;
+- (void)setRoundingMode:(NSUInteger)n;
+- (void)setGroupingSize:(NSUInteger)n;
+- (void)setCurrencyCode:(NSString *)s;
+- (void)setPositiveFormat:(NSString *)s;
+- (void)setMinimum:(id)n;
 - (id)decimalNumberByMultiplyingBy:(id)n withBehavior:(id)b;
 - (NSString *)stringByApplyingTransform:(NSString *)t reverse:(BOOL)r;
 + (id)requestWithURL:(id)u;
@@ -219,4 +238,39 @@ int main(void) { @autoreleasepool {
     printf(" %d %d\n", [files fileExistsAtPath:[first path]], [[first path] isEqual:[second path]]);
     [files removeItemAtURL:first error:nil];
     [files removeItemAtURL:second error:nil];
+    // numbers as text: decimals of any length, currencies and separators of a locale, patterns, rounding, and back
+    Class formatters = objc_getClass("NSNumberFormatter"), decimals = objc_getClass("NSDecimalNumber");
+    id f = [formatters new], us = [objc_getClass("NSLocale") localeWithLocaleIdentifier:@"en_US"];
+    [f setLocale:us];
+    printf("numbers: %s", [[f stringFromNumber:[decimals decimalNumberWithString:@"360"]] UTF8String]);
+    [f setNumberStyle:1];
+    [f setMaximumFractionDigits:2];
+    [f setRoundingMode:1];
+    printf(" %s", [[f stringFromNumber:[decimals decimalNumberWithString:@"-99999999999999999999.125"]] UTF8String]);
+    [f setGroupingSize:4];
+    printf(" %s", [[f stringFromNumber:@1234567.891] UTF8String]);
+    id money = [formatters new];
+    [money setLocale:us];
+    [money setNumberStyle:2];
+    id same = [money copy];
+    [money setCurrencyCode:@"EUR"];
+    printf(" %s %s", [[money stringFromNumber:@-1234.5] UTF8String], [[same stringFromNumber:@7] UTF8String]);
+    [money setLocale:[objc_getClass("NSLocale") localeWithLocaleIdentifier:@"de_DE"]];
+    printf(" %s", [[[money stringFromNumber:@1234.5] stringByReplacingOccurrencesOfString:@"\u00a0" withString:@"_"] UTF8String]);
+    id own = [formatters new];
+    [own setPositiveFormat:@"000.0# 'kg'"];
+    printf(" %s", [[own stringFromNumber:@12.345] UTF8String]);
+    id digits = [formatters new];
+    [digits setLocale:us];
+    [digits setNumberStyle:1];
+    [digits setUsesSignificantDigits:YES];
+    [digits setMaximumSignificantDigits:3];
+    printf(" %s\n", [[digits stringFromNumber:@0.0012345] UTF8String]);
+    id read = [same numberFromString:@"$1,234.50"], none = [same numberFromString:@"12.50"];
+    [same setGeneratesDecimalNumbers:YES];
+    [same setMinimum:@10];
+    id value = nil, wrong = nil;
+    BOOL low = [same getObjectValue:&value forString:@"$9" errorDescription:&wrong];
+    printf("read: %g %d %d %d %s\n", [read doubleValue], none == nil, low, wrong != nil,
+           [[[same numberFromString:@"$20000000000000000000.01"] description] UTF8String]);
 } return 0; }

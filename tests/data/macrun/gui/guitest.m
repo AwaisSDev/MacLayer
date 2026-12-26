@@ -1515,6 +1515,20 @@ extern CGAffineTransform CGAffineTransformMakeRotation(CGFloat a);
     say(@"updateLayer");
 }
 @end
+@interface LayerMark : NSView @end           // (it does not say that it wants to be asked, and asks for no layer)
+@implementation LayerMark
+- (void)updateLayer {
+    self.layer.backgroundColor = [NSColor colorWithCalibratedRed:0 green:0 blue:1 alpha:1].CGColor;
+    say(@"mark %d %d", self.layer != nil, self.wantsLayer);
+}
+@end
+@interface NSTableHeaderView : NSView
+@property (assign) NSTableView *tableView;
+@end
+@interface OwnHeading : NSTableHeaderView @end
+@implementation OwnHeading
+- (void)setTableView:(NSTableView *)t { [super setTableView:t]; say(@"heading of %d", t != nil && self.tableView == t); }
+@end
 @interface Layers : NSObject @end
 @implementation Layers { CALayer *moving; }
 static CGColorRef ink(double r, double g, double b, double a) { return [NSColor colorWithCalibratedRed:r green:g blue:b alpha:a].CGColor; }
@@ -1538,6 +1552,9 @@ static CGColorRef ink(double r, double g, double b, double a) { return [NSColor 
     b.frame = NSMakeRect(40, 20, 90, 28);
     [card addSubview:b];
     say(@"label's %d", label.layer != nil);
+    [root addSubview:[[LayerMark alloc] initWithFrame:NSMakeRect(195, 200, 10, 10)]];
+    NSTableView *table = [[NSTableView alloc] initWithFrame:NSMakeRect(0, 0, 50, 50)];
+    table.headerView = [[OwnHeading alloc] initWithFrame:NSMakeRect(0, 0, 50, 20)];
 
     NSView *clip = [[NSView alloc] initWithFrame:NSMakeRect(210, 150, 170, 120)];
     clip.wantsLayer = YES;

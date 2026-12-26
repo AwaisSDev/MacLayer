@@ -202,7 +202,7 @@ class Backend:
         from .draw import draw_view
         from .mixing import draw_mixing
 
-        from ..coreanimation import begin_view, clip_view, end_view, layer_of
+        from ..coreanimation import begin_view, clip_view, end_view, layer_to_draw
         from ..view_effects import Group, effects
         from ..visual_effect import draw_material, is_effect
         from ..appearance import look_of
@@ -252,7 +252,7 @@ class Backend:
             if skip(v) or within is not None and len(painters) == 1 and not all(appkit.overlap(seen, within)[2:]):
                 continue
             whole = all(abs(a - b) < 0.5 for a, b in zip(rect, seen))
-            st = layer_of(R, v)
+            st = layer_to_draw(R, v)
             p.push(rect[0], rect[1], None if whole and not v.custom_draw else seen)
             before = shades.drawing_name()
             shades.set_drawing(look_of(R, v))

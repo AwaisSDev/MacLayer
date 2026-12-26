@@ -1,7 +1,7 @@
 """More of Foundation: NSUserDefaults in full (data, dates and URLs kept in its JSON file; suites; the
-typed getters converting as Apple's do), NSByteCountFormatter, NSNumberFormatter, NSValueTransformer,
-NSLock and its kin on green threads, NSCache, NSJSONSerialization, NSRegularExpression with
-NSTextCheckingResult, NSScanner, NSUndoManager and NSProcessInfo's extras."""
+typed getters converting as Apple's do), NSByteCountFormatter, NSValueTransformer, NSLock and its kin on
+green threads, NSCache, NSJSONSerialization, NSRegularExpression with NSTextCheckingResult, NSScanner,
+NSUndoManager and NSProcessInfo's extras."""
 
 from __future__ import annotations
 
@@ -502,40 +502,7 @@ def _bc_get(R, obj, sel):
     R.ret(int(v))
 
 
-# ---------------------------------------------------------------- NSNumberFormatter
-
-class NumberFormat:
-    def __init__(self):
-        self.style = 0                       # NSNumberFormatterNoStyle
-        self.min_fraction: Optional[int] = None
-        self.max_fraction: Optional[int] = None
-        self.min_integer = 1
-        self.grouping: Optional[bool] = None
-        self.group_sep = ","
-        self.decimal_sep = "."
-        self.currency = "$"
-        self.percent = "%"
-        self.positive_prefix = ""
-        self.positive_suffix = ""
-        self.negative_prefix = "-"
-        self.negative_suffix = ""
-        self.multiplier: Optional[float] = None
-        self.locale = 0
-        self.nil_symbol = ""
-        self.zero_symbol: Optional[str] = None
-        self.rounding = 6                    # NSNumberFormatterRoundHalfEven
-        self.lenient = False
-        self.allows_floats = True
-        self.minimum: Optional[float] = None
-        self.maximum: Optional[float] = None
-
-
-def _nf(R: Runtime, obj: int) -> NumberFormat:
-    st = R.state.get(obj)
-    if not isinstance(st, NumberFormat):
-        st = R.state[obj] = NumberFormat()
-    return st
-
+# ---------------------------------------------------------------- numbers in words, NSFormatter
 
 _SPELL = ["zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve",
           "thirteen", "fourteen", "fifteen", "sixteen", "seventeen", "eighteen", "nineteen"]
@@ -554,174 +521,6 @@ def _spell(n: int) -> str:
             head, rest = divmod(n, size)
             return _spell(head) + " " + word + (" " + _spell(rest) if rest else "")
     return str(n)
-
-
-def format_with(f: NumberFormat, v: float) -> str:
-    style = f.style
-    if style == 5:                                   # spell out
-        return _spell(int(round(v)))
-    if style == 6:                                   # ordinal
-        n = int(round(v))
-        suffix = "th" if 10 <= n % 100 <= 20 else {1: "st", 2: "nd", 3: "rd"}.get(n % 10, "th")
-        return f"{n}{suffix}"
-    if style == 4:                                   # scientific
-        if v == 0:
-            return "0E0"
-        exp = int(math.floor(math.log10(abs(v))))
-        mant = v / 10 ** exp
-        digits = f.max_fraction if f.max_fraction is not None else 6
-        text = f"{mant:.{digits}f}".rstrip("0").rstrip(".")
-        return f"{text}E{exp}"
-    mult = f.multiplier if f.multiplier is not None else (100.0 if style == 3 else 1.0)
-    v = v * mult
-    defaults = {0: (0, 0), 1: (0, 3), 2: (2, 2), 3: (0, 0), 7: (2, 2), 8: (2, 2), 9: (2, 2), 10: (2, 2)}
-    lo, hi = defaults.get(style, (0, 0))
-    lo = f.min_fraction if f.min_fraction is not None else lo
-    hi = f.max_fraction if f.max_fraction is not None else max(hi, lo)
-    hi = max(hi, lo)
-    if f.zero_symbol is not None and v == 0:
-        return f.zero_symbol
-    neg = v < 0 or (v == 0 and math.copysign(1.0, v) < 0 and False)
-    text = f"{abs(v):.{hi}f}"
-    whole, _, frac = text.partition(".")
-    frac = frac.rstrip("0")
-    if len(frac) < lo:
-        frac = frac.ljust(lo, "0")
-    whole = whole.rjust(f.min_integer, "0") if f.min_integer else whole.lstrip("0")
-    grouping = f.grouping if f.grouping is not None else style in (1, 2, 3, 8, 9, 10)
-    if grouping:
-        whole = _group(whole, f.group_sep)
-    body = whole + (f.decimal_sep + frac if frac else "")
-    if style in (2, 8, 9, 10):
-        body = f.currency + body
-    if style == 3:
-        body += f.percent
-    if neg and text.strip("0.") != "":
-        return f.negative_prefix + body + f.negative_suffix
-    return f.positive_prefix + body + f.positive_suffix
-
-
-@_new("NSNumberFormatter", "init")
-def _nf_init(R, obj, sel):
-    _nf(R, obj)
-    R.ret(obj)
-
-
-@_new("NSNumberFormatter", "stringFromNumber:", "stringForObjectValue:")
-def _nf_string(R, obj, sel):
-    if not R.x(2):
-        f = _nf(R, obj)
-        return R.ret(new_string(R, f.nil_symbol) if f.nil_symbol else 0)
-    R.ret(new_string(R, format_with(_nf(R, obj), _number_value(R, R.x(2)))))
-
-
-@_cls_new("NSNumberFormatter", "localizedStringFromNumber:numberStyle:")
-def _nf_class(R, cls, sel):
-    f = NumberFormat()
-    f.style = R.x(3)
-    R.ret(new_string(R, format_with(f, _number_value(R, R.x(2)))))
-
-
-def parse_number(f: NumberFormat, text: str) -> Optional[float]:
-    t = text.strip()
-    for sym in (f.currency, f.percent, f.positive_prefix, f.positive_suffix):
-        if sym:
-            t = t.replace(sym, "")
-    neg = t.startswith(f.negative_prefix) and f.negative_prefix
-    if neg:
-        t = t[len(f.negative_prefix):]
-    t = t.replace(f.group_sep, "").replace(f.decimal_sep, ".").strip()
-    if not re.fullmatch(r"(\d+\.?\d*|\.\d+)([eE][-+]?\d+)?", t):
-        return None
-    v = float(t)
-    if f.style == 3:
-        v /= 100.0
-    elif f.multiplier:
-        v /= f.multiplier
-    return -v if neg else v
-
-
-def _parsed(R: Runtime, obj: int, v: float) -> int:
-    """The number a formatter makes of a text: whole ones are integers."""
-    return new_number(R, int(v), "q") if v == int(v) and _nf(R, obj).style != 4 else new_number(R, v, "d")
-
-
-@_new("NSNumberFormatter", "numberFromString:")
-def _nf_parse(R, obj, sel):
-    v = parse_number(_nf(R, obj), py_str(R, R.x(2))) if R.x(2) else None
-    if v is None:
-        return R.ret(0)
-    R.ret(_parsed(R, obj, v))
-
-
-@_new("NSNumberFormatter", "getObjectValue:forString:errorDescription:", "getObjectValue:forString:range:error:")
-def _nf_get_object(R, obj, sel):
-    v = parse_number(_nf(R, obj), py_str(R, R.x(3))) if R.x(3) else None
-    if R.x(2):
-        R.m.put_u64(R.x(2), _parsed(R, obj, v) if v is not None else 0)
-    R.ret(1 if v is not None else 0)
-
-
-_NF_INT = {"setNumberStyle:": "style", "setMinimumFractionDigits:": "min_fraction",
-           "setMaximumFractionDigits:": "max_fraction", "setMinimumIntegerDigits:": "min_integer",
-           "setRoundingMode:": "rounding"}
-_NF_BOOL = {"setUsesGroupingSeparator:": "grouping", "setLenient:": "lenient", "setAllowsFloats:": "allows_floats"}
-_NF_STR = {"setGroupingSeparator:": "group_sep", "setDecimalSeparator:": "decimal_sep",
-           "setCurrencySymbol:": "currency", "setPercentSymbol:": "percent", "setPositivePrefix:": "positive_prefix",
-           "setPositiveSuffix:": "positive_suffix", "setNegativePrefix:": "negative_prefix",
-           "setNegativeSuffix:": "negative_suffix", "setNilSymbol:": "nil_symbol", "setZeroSymbol:": "zero_symbol"}
-
-
-@_new("NSNumberFormatter", *_NF_INT, *_NF_BOOL, *_NF_STR)
-def _nf_set(R, obj, sel):
-    f = _nf(R, obj)
-    if sel in _NF_INT:
-        setattr(f, _NF_INT[sel], R.x(2))
-    elif sel in _NF_BOOL:
-        setattr(f, _NF_BOOL[sel], bool(R.x(2) & 0xFF))
-    else:
-        setattr(f, _NF_STR[sel], py_str(R, R.x(2)) if R.x(2) else "")
-
-
-@_new("NSNumberFormatter", "setMultiplier:", "setMinimum:", "setMaximum:")
-def _nf_set_number(R, obj, sel):
-    f = _nf(R, obj)
-    v = _number_value(R, R.x(2)) if R.x(2) else None
-    setattr(f, {"setMultiplier:": "multiplier", "setMinimum:": "minimum", "setMaximum:": "maximum"}[sel], v)
-
-
-@_new("NSNumberFormatter", "setLocale:")
-def _nf_set_locale(R, obj, sel):
-    _nf(R, obj).locale = R.send(R.x(2), "retain") if R.x(2) else 0
-
-
-@_new("NSNumberFormatter", "locale")
-def _nf_locale(R, obj, sel):
-    R.ret(_nf(R, obj).locale or R.send(R.host("NSLocale").addr, "currentLocale"))
-
-
-@_new("NSNumberFormatter", "setFormatterBehavior:", "setGeneratesDecimalNumbers:",
-      "setPositiveFormat:", "setNegativeFormat:", "setFormatWidth:", "setPaddingCharacter:", "setPaddingPosition:",
-      "setUsesSignificantDigits:", "setMinimumSignificantDigits:", "setMaximumSignificantDigits:",
-      "setRoundingIncrement:", "setAlwaysShowsDecimalSeparator:", "setPartialStringValidationEnabled:")
-def _nf_noop(R, obj, sel):
-    pass
-
-
-@_new("NSNumberFormatter", "numberStyle", "minimumFractionDigits", "maximumFractionDigits", "minimumIntegerDigits")
-def _nf_get_int(R, obj, sel):
-    f = _nf(R, obj)
-    v = {"numberStyle": f.style, "minimumFractionDigits": f.min_fraction or 0,
-         "maximumFractionDigits": f.max_fraction if f.max_fraction is not None else 3,
-         "minimumIntegerDigits": f.min_integer}[sel]
-    R.ret(v)
-
-
-@_new("NSNumberFormatter", "groupingSeparator", "decimalSeparator", "currencySymbol", "percentSymbol")
-def _nf_get_str(R, obj, sel):
-    f = _nf(R, obj)
-    R.ret(new_string(R, {"groupingSeparator": f.group_sep, "decimalSeparator": f.decimal_sep,
-                         "currencySymbol": f.currency, "percentSymbol": f.percent}[sel]))
 
 
 @_new("NSFormatter", "stringForObjectValue:")

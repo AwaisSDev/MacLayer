@@ -838,7 +838,7 @@ def _table_init_coder(R, obj, sel):
             R.state[("column-table", c)] = obj
     t.header = part("NSHeaderView")
     if t.header:
-        R.state[("header-table", t.header)] = obj
+        _tell_header(R, t.header, obj)
         view(R, t.header).kind = "header"
     nibs = a.get("NSTableViewArchivedReusableViewsKey")
     d = load.a.obj(nibs) if isinstance(nibs, ObjectRef) else None
@@ -886,6 +886,13 @@ def _table_get(R, obj, sel):
     R.ret({"dataSource": t.source, "delegate": t.delegate, "headerView": t.header}[sel])
 
 
+def _tell_header(R, header: int, obj: int) -> None:
+    """The heading's -setTableView:, which the program may have made its own."""
+    R.state[("header-table", header)] = obj
+    if R.lookup(R.class_of(header), "setTableView:"):      # (any view may be a heading)
+        R.send(header, "setTableView:", obj)
+
+
 @method("NSTableView", "setHeaderView:")
 def _table_set_header(R, obj, sel):
     t, new = table(R, obj), R.x(2)
@@ -893,7 +900,7 @@ def _table_set_header(R, obj, sel):
     if old and old != new:
         R.send(old, "removeFromSuperview")
     if new:
-        R.state[("header-table", new)] = obj
+        _tell_header(R, new, obj)
         view(R, new).kind = "header"
     scroll = R.send(obj, "enclosingScrollView")
     if scroll:

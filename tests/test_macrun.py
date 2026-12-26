@@ -1061,12 +1061,12 @@ def test_gui_layers(tmp_path):
     """Views with layers, a layer tree of the program's own; the label under the view with one has a layer too."""
     shot = tmp_path / "layers.png"
     assert gui_test("layers", f"wait:100;shot:{shot};click:Press;wait:600;shot:{shot}") == [
-        "layer 0", "label's 1", "updateLayer", "drawn 100x30", "moved to 330"]
+        "layer 0", "label's 1", "heading of 1", "updateLayer", "mark 1 0", "drawn 100x30", "moved to 330"]
     from PIL import Image
 
     img = Image.open(shot).convert("RGB")
     for at, want in (((100, 100), (230, 242, 255)), ((212, 60), (236, 236, 236)), ((292, 147), (255, 247, 224)),
-                     ((330, 285), (0, 153, 76)), ((50, 285), (236, 236, 236)), ((280, 238), (255, 255, 0))):
+                     ((330, 285), (0, 153, 76)), ((50, 285), (236, 236, 236)), ((280, 238), (255, 255, 0)), ((200, 123), (0, 0, 255))):
         assert max(abs(a - b) for a, b in zip(img.getpixel(at), want)) < 4, (at, img.getpixel(at))
 
 
@@ -1175,7 +1175,7 @@ def test_gui_looks(tmp_path):
 
     shots = [tmp_path / f"{n}.png" for n in ("light", "dark", "own", "again")]
     steps = "wait:300;shot:{};click:Dark;wait:300;shot:{};click:Mine;wait:300;shot:{};click:System;wait:300;shot:{}"
-    assert gui_test("looks", steps.format(*(guest_path_str(s) for s in shots))) == [
+    assert gui_test("looks", steps.format(*shots)) == [
         "light light 1", "fits 1 1 1", "onetwo 0 1", "onetwo 0 1",
         "observed dark", "plain now dark drawing dark", "kept now dark drawing dark", "1.00 0.20 0.00", "inside 0.00", "best 1 1",
         "kept now light drawing light", "dark light",
@@ -1593,7 +1593,9 @@ def test_odds_and_ends(tmp_path):
         "times: 7/12 -0.9167 21/1000 1 1", "invalid: 0 583", "pixels: 1 2 5", "block: 11 0 data", "clusters: 1+2 3+5",
         "disk: disk3s1 apfs 1 1", "entities: <b> AB &none;",
         "rounded: 2.35 5.5 [2.34567]", "transforms: creme \"brulee\" privet sakana A B 1", "cache: 1 9 1",
-        "folders: ~/.Trash ~/Documents /Library/Application Support /System/Library 3328 1 0"]
+        "folders: ~/.Trash ~/Documents /Library/Application Support /System/Library 3328 1 0",
+        "numbers: 360 -99,999,999,999,999,999,999.13 123,4567.89 -€1,234.50 $7.00 1.234,50_€ 012.34 kg 0.00123",
+        "read: 1234.5 1 0 1 20000000000000000000.01"]
 
 
 @needs_unicorn

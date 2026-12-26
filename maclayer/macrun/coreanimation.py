@@ -1071,9 +1071,15 @@ def _view_layer(R, obj, sel):
     R.ret(st.obj)
 
 
-@method("NSView", "wantsUpdateLayer", "layerUsesCoreImageFilters", "canDrawSubviewsIntoLayer")
+@method("NSView", "layerUsesCoreImageFilters", "canDrawSubviewsIntoLayer")
 def _view_no(R, obj, sel):
     R.ret(0)
+
+
+@method("NSView", "wantsUpdateLayer")
+def _view_wants_update(R, obj, sel):
+    """A view that can only be brought up to date through its layer is."""
+    R.ret(int(overridden(R, obj, "updateLayer") and not overridden(R, obj, "drawRect:")))
 
 
 @method("NSView", "layerContentsRedrawPolicy", "setLayerContentsRedrawPolicy:", "layerContentsPlacement", "setLayerContentsPlacement:")
@@ -1100,6 +1106,24 @@ def shown_in_view(R: Runtime, v, st: Layer) -> Layer:
     return now_
 
 
+def all_layered(R: Runtime) -> bool:
+    """Programs built for macOS 10.14 or later have a layer for every view in a window."""
+    oldest, sdk = R.m.images[0].built_for
+    return (sdk or oldest) >= 0x000A0E00
+
+
+def updates_layer(R: Runtime, v) -> bool:
+    return overridden(R, v.obj, "updateLayer") or overridden(R, v.obj, "wantsUpdateLayer")
+
+
+def layer_to_draw(R: Runtime, v) -> Optional[Layer]:
+    """The layer of a view that is about to be drawn; one that is brought up to date by way of its layer gets one."""
+    st = layer_of(R, v)
+    if st is None and updates_layer(R, v) and (R.send(v.obj, "layer") or all_layered(R)) and R.send(v.obj, "wantsUpdateLayer") & 0xFF:
+        st = make_layer(R, v)
+    return st
+
+
 def begin_view(R: Runtime, v, p) -> Optional[Layer]:
     """Before a view is drawn, the painter's origin at its top left corner: its layer's background, shadow and contents.
     Answers the layer when there is more to come after its subviews."""
@@ -1107,7 +1131,7 @@ def begin_view(R: Runtime, v, p) -> Optional[Layer]:
     if st is None:
         return None
     fit(R, v, st)
-    if ("layer-updated", v.obj) not in R.state and overridden(R, v.obj, "wantsUpdateLayer"):
+    if ("layer-updated", v.obj) not in R.state and updates_layer(R, v):
         R.state[("layer-updated", v.obj)] = True           # (until the view needs display again)
         R.state[("update-layer", v.obj)] = bool(R.send(v.obj, "wantsUpdateLayer") & 0xFF)     # (no -drawRect: then)
         if R.state[("update-layer", v.obj)]:

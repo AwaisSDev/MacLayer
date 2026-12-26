@@ -481,18 +481,24 @@ def _locale_object(R, obj, sel):
     parts = ident.split("_")
     if key == "kCFLocaleUsesMetricSystemKey":
         return R.ret(new_number(R, not ident.endswith("_US"), "c"))
+    if "Separator" in key or "Currency" in key:
+        from .number_formatter import NumberFormat
+
+        f = NumberFormat()
+        f.name = ident
+        return R.ret(new_string(R, f[{"kCFLocaleDecimalSeparatorKey": "decimalSeparator", "kCFLocaleGroupingSeparatorKey": "groupingSeparator",
+                                      "kCFLocaleCurrencySymbolKey": "currencySymbol"}.get(key, "currencyCode")]))
     us = ident.endswith("_US") or not ident
     v = {"kCFLocaleIdentifierKey": ident, "locale:": ident, "kCFLocaleLanguageCodeKey": parts[0] or "en",
-         "kCFLocaleCountryCodeKey": parts[1] if len(parts) > 1 else None, "kCFLocaleDecimalSeparatorKey": ".",
-         "kCFLocaleGroupingSeparatorKey": ",", "kCFLocaleCurrencySymbolKey": "$" if us else None,
-         "kCFLocaleCurrencyCodeKey": "USD" if us else None, "kCFLocaleMeasurementSystemKey": "U.S." if us else "Metric",
+         "kCFLocaleCountryCodeKey": parts[1] if len(parts) > 1 else None, "kCFLocaleMeasurementSystemKey": "U.S." if us else "Metric",
          "kCFLocaleQuotationBeginDelimiterKey": "\u201c", "kCFLocaleQuotationEndDelimiterKey": "\u201d",
          "kCFLocaleAlternateQuotationBeginDelimiterKey": "\u2018", "kCFLocaleAlternateQuotationEndDelimiterKey": "\u2019",
          }.get(key)
     R.ret(new_string(R, v) if v else 0)
 
 
-_LOCALE_KEYS = {"calendarIdentifier": "", "currencyCode": "CurrencyCode", "currencySymbol": "CurrencySymbol", "scriptCode": "", "variantCode": "",
+_LOCALE_KEYS = {"calendarIdentifier": "", "currencyCode": "CurrencyCode", "currencySymbol": "CurrencySymbol", "decimalSeparator": "DecimalSeparator",
+                "groupingSeparator": "GroupingSeparator", "scriptCode": "", "variantCode": "",
                 "collationIdentifier": "", "collatorIdentifier": "Identifier", "quotationBeginDelimiter": "QuotationBeginDelimiter",
                 "quotationEndDelimiter": "QuotationEndDelimiter", "alternateQuotationBeginDelimiter": "AlternateQuotationBeginDelimiter",
                 "alternateQuotationEndDelimiter": "AlternateQuotationEndDelimiter"}
@@ -516,16 +522,6 @@ def _locale_other_name(R, obj, sel):
              "CHF": "Swiss Franc", "CAD": "Canadian Dollar", "AUD": "Australian Dollar"}
     name = names.get(py_str(R, R.x(2))) if R.x(2) else None
     R.ret(new_string(R, name) if name else 0)
-
-
-@method("NSLocale", "decimalSeparator")
-def _locale_decimal(R, obj, sel):
-    R.ret(new_string(R, "."))
-
-
-@method("NSLocale", "groupingSeparator")
-def _locale_grouping(R, obj, sel):
-    R.ret(new_string(R, ","))
 
 
 @method("NSLocale", "usesMetricSystem")
