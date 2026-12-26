@@ -689,8 +689,11 @@ def _win_key_down(R, obj, sel):
                 return appkit.activate_control(R, v)
     if content and not e["flags"] & (COMMAND | CONTROL) and R.send(content, "performKeyEquivalent:", R.x(2)) & 0xFF:
         return
-    if char == "\x1b" and R.responds(obj, "cancelOperation:"):
-        R.send(obj, "cancelOperation:", 0)
+    if char == "\x1b" or char == "." and e["flags"] & COMMAND:          # (whoever has the keyboard first, then those above it)
+        first = R.state.get(("first-responder", obj), 0) or obj
+        for command in ("cancelOperation:", "cancel:"):
+            if R.send(first, "tryToPerform:with:", R.sel(command), 0) & 0xFF:
+                break
 
 
 def _key_views(R: Runtime, win: int) -> List[int]:

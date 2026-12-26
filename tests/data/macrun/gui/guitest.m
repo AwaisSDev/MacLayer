@@ -1858,6 +1858,87 @@ static int tiles;
 - (void)ringed { [self where:@"ring"]; }
 @end
 
+// ---------------------------------------------------------------- reckoned: cells as large as the width of the view allows
+@interface Reckoned : NSObject @end
+@implementation Reckoned { NSCollectionView *grid; NSScrollView *scroll; int asked; }
+- (NSInteger)collectionView:(NSCollectionView *)v numberOfItemsInSection:(NSInteger)s { return 3000; }
+- (NSCollectionViewItem *)collectionView:(NSCollectionView *)v itemForRepresentedObjectAtIndexPath:(NSIndexPath *)p {
+    asked++;
+    return [v makeItemWithIdentifier:@"tile" forIndexPath:p];
+}
+- (NSSize)collectionView:(NSCollectionView *)v layout:(NSCollectionViewLayout *)l sizeForItemAtIndexPath:(NSIndexPath *)p {
+    double side = (v.frame.size.width - 30) / 4;                  /* (none, before there is a width) */
+    return NSMakeSize(side > 0 ? side : 0, side > 0 ? side : 0);
+}
+- (void)start {
+    scroll = [[NSScrollView alloc] initWithFrame:NSMakeRect(0, 0, 0, 0)];
+    grid = [[NSCollectionView alloc] initWithFrame:NSMakeRect(0, 0, 0, 0)];
+    grid.collectionViewLayout = [NSCollectionViewFlowLayout new];
+    grid.dataSource = self;
+    grid.delegate = self;
+    [grid registerClass:[Tile class] forItemWithIdentifier:@"tile"];
+    scroll.documentView = grid;
+    [root addSubview:scroll];
+    NSButton *b = [NSButton buttonWithTitle:@"Narrow" target:self action:@selector(narrow)];
+    b.frame = NSMakeRect(10, 260, 100, 30);
+    [root addSubview:b];
+    b = [NSButton buttonWithTitle:@"Say" target:self action:@selector(done)];
+    b.frame = NSMakeRect(120, 260, 100, 30);
+    [root addSubview:b];
+    [self performSelector:@selector(wide) withObject:nil afterDelay:0.05];
+}
+- (void)tell:(NSString *)what {
+    NSRect a = [grid itemAtIndexPath:[NSIndexPath indexPathForItem:5 inSection:0]].view.frame;
+    say(@"%@: the sixth %g,%g %gx%g, few asked for: %d", what, a.origin.x, a.origin.y, a.size.width, a.size.height, asked < 60);
+}
+- (void)wide {
+    say(@"without room: %d asked for", asked);
+    scroll.frame = NSMakeRect(0, 0, 390, 200);
+}
+- (void)narrow {
+    [self tell:@"wide"];
+    scroll.frame = NSMakeRect(0, 0, 230, 200);
+    asked = 0;
+}
+- (void)done { [self tell:@"narrow"]; }
+@end
+
+// ---------------------------------------------------------------- kept: what a property holds that nobody here has heard of; Escape
+@interface NSWindow (Unheard)
+@property (copy) int (^unheardOfBlock)(int);
+@end
+@interface Chained : NSView @end
+@implementation Chained
+- (BOOL)acceptsFirstResponder { return YES; }
+@end
+@interface Above : NSView { @public int cancelled; } @end
+@implementation Above
+- (void)cancelOperation:(id)x { cancelled++; say(@"cancelled %d", cancelled); }
+@end
+@interface Kept : NSObject @end
+@implementation Kept { Above *above; }
+__attribute__((noinline)) static void give(NSWindow *w, int n) {
+    int many[4] = {n, n + 1, n + 2, n + 3};
+    int a = many[1], b = many[3];
+    w.unheardOfBlock = ^(int x) { return a * 100 + b * 10 + x; };      /* (it lives on this function's stack) */
+}
+__attribute__((noinline)) static int scribble(int n) {
+    volatile int room[256];
+    for (int i = 0; i < 256; i++) room[i] = -n;
+    return room[n];
+}
+- (void)start {
+    give(win, 1);
+    scribble(7);
+    say(@"the block: %d", win.unheardOfBlock(5));
+    above = [[Above alloc] initWithFrame:NSMakeRect(0, 0, 100, 100)];
+    Chained *inside = [[Chained alloc] initWithFrame:NSMakeRect(0, 0, 50, 50)];
+    [above addSubview:inside];
+    [root addSubview:above];
+    say(@"first %d", [win makeFirstResponder:inside]);
+}
+@end
+
 // ---------------------------------------------------------------- settled: layouts that come to an end
 @interface NSView (Layout) - (void)layout; @end
 @interface Odd : NSView @end                                /* as large as no rounded number says */

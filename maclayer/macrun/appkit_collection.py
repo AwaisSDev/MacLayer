@@ -472,7 +472,7 @@ def _placed(R: Runtime, layout: int) -> Placed:
 
 
 def _meets(a: Rect, b: Rect) -> bool:
-    return a[0] < b[0] + b[2] and b[0] < a[0] + a[2] and a[1] < b[1] + b[3] and b[1] < a[1] + a[3]
+    return a[2] > 0 and a[3] > 0 and a[0] < b[0] + b[2] and b[0] < a[0] + a[2] and a[1] < b[1] + b[3] and b[1] < a[1] + a[3]
 
 
 for _c in ("NSCollectionViewFlowLayout", "NSCollectionViewGridLayout"):
@@ -540,6 +540,12 @@ def prepare(R: Runtime, obj: int) -> None:
     """The layout knows where everything goes, and the view is as large as that."""
     c, layout = collection(R, obj), _layout_of(R, obj)
     room = _room(R, obj)
+    if not (c.prepared and room == c.size) and _clip(R, obj) is not None:
+        # as wide as there is room (or as high, if it scrolls sideways) before the program is asked for sizes: it may reckon with that
+        w, h = view(R, obj).frame[2:]
+        fits = (w, room[1]) if R.state.get(("layout", layout), {}).get("scrollDirection", 0) else (room[0], h)
+        if any(abs(a - b) > 0.01 for a, b in zip(fits, (w, h))):
+            R.send(obj, "setFrameSize:", fargs=fits)
     if c.prepared and room != c.size and R.send(layout, "shouldInvalidateLayoutForBoundsChange:", fargs=(0.0, 0.0, *room)) & 0xFF:
         R.send(layout, "invalidateLayout")
     if not c.prepared:

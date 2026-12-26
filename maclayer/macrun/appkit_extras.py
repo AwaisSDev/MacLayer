@@ -82,6 +82,16 @@ def _host_ancestor(R: Runtime, c) -> Optional[str]:
     return None
 
 
+def _kept(R: Runtime, x: int) -> int:
+    """What a property keeps of a value nothing is known of: a copy, if it is a block (that may live on the caller's stack)."""
+    m = R.m
+    if x & 7 or not (x in m.libc.alloc_sizes or m.stack <= x < m.sched.current.stack_top):
+        return x
+    if m.u64(x) in (R.block_class, R.host("__NSStackBlock").addr):
+        x = m.call(m.stub_for("__Block_copy"), x)
+    return x
+
+
 @message_fallback
 def _property_bag(R: Runtime, obj: int, c, sel: str) -> bool:
     """-setX: on an AppKit object keeps x; -x and -isX answer it (only once set)."""
@@ -94,7 +104,7 @@ def _property_bag(R: Runtime, obj: int, c, sel: str) -> bool:
     if sel.startswith("set") and sel.endswith(":") and sel.count(":") == 1 and len(sel) > 4:
         if bag is None:
             bag = R.state[("props", obj)] = {}
-        bag[sel[3].lower() + sel[4:-1]] = (R.m.x(2), R.m.d(0))
+        bag[sel[3].lower() + sel[4:-1]] = (_kept(R, R.m.x(2)), R.m.d(0))
         return True
     if bag is None or ":" in sel:
         return False

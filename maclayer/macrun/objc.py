@@ -1294,6 +1294,9 @@ class Runtime:
             if other and other != obj:
                 self.m.set_x(0, other)
                 return self.dispatch(other, sel)
+            if self.swift_retain and ":" in sel:
+                self._hold_arguments(sel)    # (some of these keep what they are given, as methods do)
+                self.m.set_x(0, obj)
             for fallback in _FALLBACKS:
                 if fallback(self, obj, c, sel):
                     return
@@ -1397,6 +1400,9 @@ class Runtime:
                     m.set_x(2 + i, a)
                 for i, f in enumerate(fargs):
                     m.set_d(i, f)
+                if self.swift_retain and args:
+                    self._hold_arguments(sel)
+                    m.set_x(0, obj)
                 try:
                     if fallback(self, obj, c, sel):
                         return m.d(0) if float_result else m.x(0)

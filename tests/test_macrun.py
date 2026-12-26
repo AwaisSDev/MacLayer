@@ -1408,6 +1408,21 @@ def test_gui_collection_view():
 
 
 @pytest.mark.skipif(not HAVE_PIL, reason="needs Pillow")
+def test_gui_collection_view_reckoned(tmp_path):
+    """Cells whose size a program reckons from the width of the view, which has none at first: it is as wide as there is room when the
+    program is asked, and cells without a size are not made, all three thousand at one place."""
+    assert gui_test("reckoned", f"wait:200;click:Narrow;shot:{tmp_path / 'narrow.png'};click:Say;wait:50") == [
+        "without room: 0 asked for", "wide: the sixth 100,100 90x90, few asked for: 1", "narrow: the sixth 60,60 50x50, few asked for: 1"]
+
+
+@pytest.mark.skipif(not HAVE_PIL, reason="needs Pillow")
+def test_gui_kept():
+    """A property that MacLayer has not heard of keeps a copy of a block, which lived on the stack; Escape and Command-. go to the view
+    with the keyboard and those above it."""
+    assert gui_test("kept", "wait:100;key:escape;wait:50;key:cmd+.;wait:50") == ["the block: 245", "first 1", "cancelled 1", "cancelled 2"]
+
+
+@pytest.mark.skipif(not HAVE_PIL, reason="needs Pillow")
 def test_gui_file_panels(tmp_path):
     """NSOpenPanel and NSSavePanel: cancelled, several files, the extension added, and as a sheet."""
     a, b, notes = tmp_path / "a.txt", tmp_path / "b.png", tmp_path / "notes"

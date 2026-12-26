@@ -128,6 +128,14 @@ PATCHES = {                                               # file: (what is writt
         "                targets.add(item.id.allExplicitIDs, elementInputs)\n            }\n            mutateLayoutMap(")],
     "NavigationPath.swift": [("    private struct Entry {", "    struct Entry {"), ("    private var entries:", "    var entries:")],
     "Slider.swift": [("label.accessibilityLabel()", "label"), ("_minimumValueLabel.accessibilityLabel()", "_minimumValueLabel"), ("_maximumValueLabel.accessibilityLabel()", "_maximumValueLabel")],
+    # (the types that programs were compiled with: the calls inside chose the newer functions of the same name, which give another)
+    "InsettableShape.swift": [
+        ("        strokeBorder(\n            content,\n            style: StrokeStyle(lineWidth: lineWidth),\n            antialiased: antialiased\n        )\n",
+         "        inset(by: lineWidth * 0.5)\n             .stroke(style: StrokeStyle(lineWidth: lineWidth))\n"
+         "             .fill(content, style: FillStyle(antialiased: antialiased))\n"),
+        ("        strokeBorder(\n            style: StrokeStyle(lineWidth: lineWidth),\n            antialiased: antialiased\n        )\n",
+         "        inset(by: lineWidth * 0.5)\n             .stroke(style: StrokeStyle(lineWidth: lineWidth))\n"
+         "             .fill(style: FillStyle(antialiased: antialiased))\n")],
     "DisclosureGroup.swift": [(re.compile(r"@available\(OpenSwiftUI_v2_0, \*\)\nstruct DisclosureGroupControl<.*?^}\n", re.S | re.M), "")],
     "TextField.swift": [("        guard axis == .vertical, let width = proposal.width,", "        if axis == .horizontal { size.height = nsView.lineFieldHeight }\n        guard axis == .vertical, let width = proposal.width,"), ("    private init(\n        text: Binding<String>,\n        label: Label,", "    init(\n        text: Binding<String>,\n        label: Label,"), ("        HStack {\n            if #available(OpenSwiftUI_v6_0, *) {\n                TextFieldLabel(label: label)\n            } else {\n                label\n            }\n"
                          "            AppKitTextField(\n                text: $text,\n                prompt: prompt,",
