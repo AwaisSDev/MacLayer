@@ -1565,7 +1565,8 @@ def test_odds_and_ends(tmp_path):
         "sysctl: 0 648 1 1 oddstest", "glob: 0 2 glob-b.txt glob-a1.txt 1", "no match: -3", "sorted: 9 7 5 3 1",
         "times: 7/12 -0.9167 21/1000 1 1", "invalid: 0 583", "pixels: 1 2 5", "block: 11 0 data", "clusters: 1+2 3+5",
         "disk: disk3s1 apfs 1 1", "entities: <b> AB &none;",
-        "rounded: 2.35 5.5 [2.34567]", "transforms: creme \"brulee\" privet sakana A B 1", "cache: 1 9 1"]
+        "rounded: 2.35 5.5 [2.34567]", "transforms: creme \"brulee\" privet sakana A B 1", "cache: 1 9 1",
+        "folders: ~/.Trash ~/Documents /Library/Application Support /System/Library 3328 1 0"]
 
 
 @needs_unicorn

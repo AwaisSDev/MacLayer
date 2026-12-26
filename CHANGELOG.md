@@ -3,7 +3,7 @@
 ## 1.1 (in progress)
 
 - Raycast 1.50, the official and unmodified app, opens: the launcher, its search with fuzzy matching, its commands and their views,
-  finding and starting apps, Clipboard History with what was copied, its panel of actions (Command+K), its hot key (Option+Space), Return, Escape and the arrow keys.
+  finding and starting apps, Search Files with previews, Clipboard History with what was copied, its panel of actions (Command+K), its hot key (Option+Space), Return, Escape and the arrow keys.
 - Handlers of programs that were started (`terminationHandler`, `readabilityHandler`) and timers of other queues run on threads of their
   own, as on a Mac. The main thread may wait for them.
 - Text transforms in ICU's language (`Any-Latin; Latin-ASCII; Lower`), with Cyrillic, Greek, Kana, Hangul, Hebrew and Arabic letters.
@@ -21,6 +21,8 @@
   contents of files are not searched.
 - `openURL:` for a file whose name has spaces opens that file.
 - Programs made with `maclayer wrap` have what `hdiutil`, `cpio` and `pkgutil` need; without it these stopped there.
+- `URLForDirectory:inDomain:…` knows every folder and domain. Before, it said that the Trash was the user's own folder, so programs that leave
+  the Trash out found nothing there.
 - When a program has ended, its process ends at once. On Windows an app could crash after it was quit, though rarely.
 - `NSURLCache` keeps what programs put there, `NSBackgroundActivityScheduler` keeps to its interval, numbers round as
   `NSDecimalNumberHandler` says.

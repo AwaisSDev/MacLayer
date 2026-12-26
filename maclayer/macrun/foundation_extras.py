@@ -1117,11 +1117,6 @@ def _string_write(R, obj, sel):
 
 # ======================================================================= NSFileManager
 
-DIRECTORIES = {1: "Applications", 5: "Library", 9: "Documents", 12: "Desktop", 13: "Library/Caches",
-               14: "Library/Application Support", 15: "Downloads", 17: "Movies", 18: "Music", 19: "Pictures",
-               99: "Library/Caches/TemporaryItems"}
-
-
 def home(R: Runtime) -> str:
     return R.m.env.get("HOME", "/Users/user")
 
@@ -1362,14 +1357,6 @@ def _fm_tmp(R, obj, sel):
     R.ret(new_url(R, file_url(R.m.env.get("TMPDIR", "/tmp"), True)))
 
 
-def _known_dir(R: Runtime, which: int, create: bool = False) -> str:
-    sub = DIRECTORIES.get(which, "")
-    path = home(R) + ("/" + sub if sub else "")
-    if create:
-        os.makedirs(_host(R, path), exist_ok=True)
-    return path
-
-
 @method("NSFileManager", "URLsForDirectory:inDomains:")
 def _fm_urls_for(R, obj, sel):
     from .foundation import search_paths
@@ -1380,7 +1367,28 @@ def _fm_urls_for(R, obj, sel):
 
 @method("NSFileManager", "URLForDirectory:inDomain:appropriateForURL:create:error:")
 def _fm_url_for(R, obj, sel):
-    R.ret(new_url(R, file_url(_known_dir(R, R.x(2) & 0xFFFFFFFF, bool(R.x(5) & 0xFF)), True)))
+    # (which, domain, a file that something there is to replace, create, NSError **)
+    from .foundation import search_paths
+
+    which, domain, create, error = R.x(2) & 0xFFFFFFFF, R.x(3) & 0xFFFF, R.x(5) & 0xFF, R.x(6)
+    if which == 99:                                       # NSItemReplacementDirectory: a new one each time
+        import tempfile
+
+        top = R.m.env.get("TMPDIR", "/tmp").rstrip("/") + "/TemporaryItems"
+        os.makedirs(_host(R, top), exist_ok=True)
+        made = tempfile.mkdtemp(prefix=f"NSIRD_{os.path.basename(R.m.argv[0])}_", dir=_host(R, top))
+        return R.ret(new_url(R, file_url(f"{top}/{os.path.basename(made)}", True)))
+    paths = search_paths(R, which, domain)
+    if not paths:
+        _set_error(R, error, "There is no such folder.", 3328)                  # NSFeatureUnsupportedError
+        return R.ret(0)
+    if create and domain & 1:                             # (the user's own; the others belong to the system)
+        try:
+            os.makedirs(_host(R, paths[0]), exist_ok=True)
+        except OSError as e:
+            _set_error(R, error, str(e), 513)
+            return R.ret(0)
+    R.ret(new_url(R, file_url(paths[0], True)))
 
 
 @method("NSFileManager", "displayNameAtPath:")

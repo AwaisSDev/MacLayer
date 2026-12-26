@@ -103,6 +103,14 @@ extern id objc_getClass(const char *);
 + (id)dataWithJSONObject:(id)o options:(NSUInteger)f error:(NSError **)e;
 @end
 
+extern NSString *NSHomeDirectory(void);
+@interface NSObject (Folders)
+- (NSURL *)URLForDirectory:(unsigned long)which inDomain:(unsigned long)domain appropriateForURL:(NSURL *)u create:(BOOL)c error:(id *)e;
+- (BOOL)removeItemAtURL:(NSURL *)u error:(id *)e;
+- (NSString *)stringByReplacingOccurrencesOfString:(NSString *)a withString:(NSString *)b;
+- (long)code;
+@end
+
 int main(void) { @autoreleasepool {
     Item *a = item(1), *b = [a copy];
     b->dot = 2;
@@ -196,4 +204,19 @@ int main(void) { @autoreleasepool {
     printf("cache: %d %lu", [kept response] == answer, (unsigned long)[[kept data] length]);
     [cache removeCachedResponseForRequest:request];
     printf(" %d\n", [cache cachedResponseForRequest:request] == nil);
+    // folders by number and domain: the Trash is not the home folder, the system's are not the user's; a new one for a file to replace
+    id files = [NSFileManager defaultManager];
+    long wanted[][2] = {{102, 1}, {9, 1}, {14, 2}, {5, 8}, {102, 2}};
+    printf("folders:");
+    for (int i = 0; i < 5; i++) {
+        id wrong = nil;
+        NSURL *at = [files URLForDirectory:wanted[i][0] inDomain:wanted[i][1] appropriateForURL:nil create:NO error:&wrong];
+        NSString *where = [[at path] stringByReplacingOccurrencesOfString:NSHomeDirectory() withString:@"~"];
+        printf(" %s", at ? [where UTF8String] : [[NSString stringWithFormat:@"%ld", (long)[wrong code]] UTF8String]);
+    }
+    NSURL *first = [files URLForDirectory:99 inDomain:1 appropriateForURL:url create:YES error:nil];
+    NSURL *second = [files URLForDirectory:99 inDomain:1 appropriateForURL:url create:YES error:nil];
+    printf(" %d %d\n", [files fileExistsAtPath:[first path]], [[first path] isEqual:[second path]]);
+    [files removeItemAtURL:first error:nil];
+    [files removeItemAtURL:second error:nil];
 } return 0; }
