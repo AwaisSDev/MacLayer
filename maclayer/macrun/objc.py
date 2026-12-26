@@ -389,7 +389,7 @@ _FUNCTIONS_NAMED_LIKE_CONSTANTS = {
 
 # frameworks that name their string constants k..., and nothing else
 _FRAMEWORK_CONSTANT = re.compile(r"^_k(Sec|UTT|CFStream(Property|SSL|Socket)|CFStringTransform|CFProxyType|CAMedia|CAFill|"
-                                 r"CGWindow[A-Z]|CGImageProperty|MDItem|MIDIProperty|TIS|AB|CFHTTP)")
+                                 r"CGWindow[A-Z]|CGImageProperty|MDItem|MDQuery|MIDIProperty|TIS|AB|CFHTTP)")
 _STRING_CONSTANT = re.compile(
     r"^_(NS|kCF|kCG|kCT|kUT|kSec|kAX|kLS|kMD|kCA|kDA|kSM|kIO|kMI|kSC|kCV|kCM|kAuthorization|CA|AV|MTL|UT|WK|UN|"
     r"k[A-Z]{2,5}[a-z]|[A-Z]{2,4}(?=[A-Z][a-z]))"

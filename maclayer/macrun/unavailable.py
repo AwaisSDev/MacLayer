@@ -73,7 +73,7 @@ _answers(-600, "AESendMessage", "AESend")        # procNotFound: no Mac program 
 _answers(-1700, "CreateObjSpecifier", "CreateRangeDescriptor", "CreateCompDescriptor")    # errAECoercionFail
 _answers(0, "AESetInteractionAllowed", "PushSymbolicHotKeyMode", "PopSymbolicHotKeyMode", "CGSMainConnectionID",
          "CGSEventIsAppUnresponsive", "CSBackupSetItemExcluded", "ReleaseIconRef", "GetIconRefFromFileInfo", "GetIconRef",
-         "IconRefToIconFamily", "IODisplayCreateInfoDictionary", "MDItemCreate", "QLThumbnailImageCreate",
+         "IconRefToIconFamily", "IODisplayCreateInfoDictionary", "QLThumbnailImageCreate",
          "CGDisplayStreamCreate", "CGDisplayStreamCreateWithDispatchQueue", "CGContextCopyWindowCaptureContentsToRect",
          "IOObjectIsEqualTo", "ProcessInformationCopyDictionary", "asl_send", "asl_open", "asl_close", "asl_free")
 _answers(1, "CGDisplayStreamStart", "CGDisplayStreamStop")

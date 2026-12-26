@@ -2554,6 +2554,102 @@ extern char *getenv(const char *);
 - (id)previewPanel:(QLPreviewPanel *)p previewItemAtIndex:(NSInteger)i { return items[i]; }
 @end
 
+// apps in /Applications, and what Spotlight and Launch Services know of them; files in a folder
+typedef struct __MDQuery *MDQueryRef;
+typedef struct __MDItem *MDItemRef;
+extern MDQueryRef MDQueryCreate(void *a, NSString *query, NSArray *values, NSArray *order);
+extern void MDQuerySetSearchScope(MDQueryRef q, NSArray *scopes, unsigned options);
+extern unsigned char MDQueryExecute(MDQueryRef q, unsigned long options);
+extern long MDQueryGetResultCount(MDQueryRef q);
+extern MDItemRef MDQueryGetResultAtIndex(MDQueryRef q, long i);
+extern MDItemRef MDItemCreate(void *a, NSString *path);
+extern id MDItemCopyAttribute(MDItemRef i, NSString *name);
+extern NSString *const kMDItemContentType, *const kMDItemFSSize, *const kMDItemCFBundleIdentifier, *const kMDItemDisplayName;
+extern NSString *const kMDQueryDidFinishNotification;
+extern NSString *const NSMetadataQueryDidFinishGatheringNotification, *const NSMetadataItemFSNameKey;
+@interface NSMetadataItem : NSObject
+- (id)valueForAttribute:(NSString *)name;
+@end
+@interface NSMetadataQuery : NSObject
+@property (copy) NSPredicate *predicate;
+@property (copy) NSArray *searchScopes;
+@property (readonly) NSUInteger resultCount;
+- (BOOL)startQuery;
+- (id)resultAtIndex:(NSUInteger)i;
+@end
+@interface NSFileManager : NSObject
++ (NSFileManager *)defaultManager;
+- (NSArray *)contentsOfDirectoryAtPath:(NSString *)p error:(NSError **)e;
+- (BOOL)fileExistsAtPath:(NSString *)p;
+@end
+@interface NSWorkspace : NSObject
++ (NSWorkspace *)sharedWorkspace;
+- (NSURL *)URLForApplicationWithBundleIdentifier:(NSString *)i;
+- (NSString *)fullPathForApplication:(NSString *)n;
+- (BOOL)launchApplication:(NSString *)n;
+- (BOOL)openURL:(NSURL *)u;
+- (void)openApplicationAtURL:(NSURL *)u configuration:(id)c completionHandler:(void (^)(id, NSError *))done;
+@end
+
+@interface Finds : NSObject <NSApplicationDelegate> @end
+@implementation Finds { MDQueryRef later; NSMetadataQuery *query; }
+static MDQueryRef sought(NSString *text, NSString *scope) {
+    MDQueryRef q = MDQueryCreate(NULL, text, nil, @[@"kMDItemDisplayName"]);
+    if (!q) return NULL;
+    MDQuerySetSearchScope(q, @[scope], 0);
+    return q;
+}
+static NSString *names(MDQueryRef q) {
+    NSMutableArray *all = [NSMutableArray array];
+    for (long i = 0; i < MDQueryGetResultCount(q); i++) [all addObject:MDItemCopyAttribute(MDQueryGetResultAtIndex(q, i), kMDItemDisplayName)];
+    return joined(all);
+}
+- (void)start {
+    NSFileManager *files = [NSFileManager defaultManager];
+    NSString *folder = [NSString stringWithUTF8String:getenv("FINDS")];
+    say(@"%@", joined([files contentsOfDirectoryAtPath:@"/Applications" error:NULL]));
+    say(@"inside: %d", [files fileExistsAtPath:@"/Applications/Second One.app/Contents/Info.plist"]);
+    NSWorkspace *shared = [NSWorkspace sharedWorkspace];
+    say(@"%@ %@", [shared URLForApplicationWithBundleIdentifier:@"org.example.first"].path, [shared fullPathForApplication:@"Second One"]);
+    say(@"none: %d", [shared URLForApplicationWithBundleIdentifier:@"org.example.none"] == nil);
+    [shared openApplicationAtURL:[NSURL fileURLWithPath:@"/Applications/First.app"] configuration:nil completionHandler:^(id app, NSError *e) { say(@"opened"); }];
+    [shared openURL:[NSURL fileURLWithPath:@"/Applications/Second One.app"]];
+    [shared launchApplication:@"First"];
+    [shared openURL:[NSURL fileURLWithPath:[folder stringByAppendingPathComponent:@"a b.txt"]]];
+    [shared openURL:[NSURL URLWithString:@"https://example.org/a%20b"]];
+    NSArray *queries = @[@"kMDItemContentType = com.apple.application-bundle", @"kMDItemDisplayName = \"sec*\"cd", @"kMDItemDisplayName == '*one'cdw && !(kMDItemFSName = *x*)",
+                         @"kMDItemContentTypeTree = public.item || kMDItemCFBundleIdentifier = 'org.example.f*'"];
+    for (NSString *text in queries) {
+        MDQueryRef q = sought(text, @"/Applications");
+        MDQueryExecute(q, 1);
+        say(@"%@", names(q));
+    }
+    for (NSString *text in @[@"kMDItemFSSize > 100", @"InRange(kMDItemFSSize, 1, 100)", @"kMDItemContentTypeTree = 'public.text'", @"kMDItemFSContentChangeDate > $time.today(-2)",
+                             @"kMDItemFSName = \"UBER*\"cd"]) {
+        MDQueryRef q = sought(text, folder);
+        MDQueryExecute(q, 1);
+        say(@"%@", names(q));
+    }
+    say(@"nonsense: %d", sought(@"kMDItemFSName = ", folder) == NULL);
+    MDItemRef one = MDItemCreate(NULL, [folder stringByAppendingPathComponent:@"deep/long.txt"]);
+    say(@"%@ %@", MDItemCopyAttribute(one, kMDItemContentType), MDItemCopyAttribute(one, kMDItemFSSize));
+    [[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(done:) name:kMDQueryDidFinishNotification object:nil];
+    later = sought(@"kMDItemCFBundleIdentifier = *", @"/Applications");
+    say(@"starts %d %ld", MDQueryExecute(later, 4), MDQueryGetResultCount(later));
+}
+- (void)done:(NSNotification *)n {
+    say(@"%@", names(later));
+    query = [NSMetadataQuery new];
+    query.predicate = [NSPredicate predicateWithFormat:@"kMDItemFSName ENDSWITH '.txt'"];
+    query.searchScopes = @[[NSString stringWithUTF8String:getenv("FINDS")]];
+    [[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(gathered:) name:NSMetadataQueryDidFinishGatheringNotification object:query];
+    [query startQuery];
+}
+- (void)gathered:(NSNotification *)n {
+    say(@"%d %@", (int)query.resultCount, [[query resultAtIndex:0] valueForAttribute:NSMetadataItemFSNameKey]);
+}
+@end
+
 int main(int argc, const char **argv) {
     NSApplication *app = [NSApplication sharedApplication];
     char name[32] = {0};

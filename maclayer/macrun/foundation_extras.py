@@ -22,6 +22,7 @@ from typing import Callable, Dict, List, Optional, Tuple
 from . import language, modes
 from .foundation import (Plural, _dict, bundle_dir, fill_error, from_python, info_plist, new_array,
                          new_number, new_string, py_str, py_value)
+from .applications import child, listdir
 from .libsystem import guest_path_str, libc
 from .objc import Runtime, call_block, classmethod_, host_class, method
 from ..util import MacLayerError
@@ -1159,7 +1160,7 @@ def _fm_access(R, obj, sel):
 
 def _listing(R: Runtime, guest: str):
     host = _host(R, guest)
-    return sorted(os.listdir(host)) if os.path.isdir(host) else None
+    return sorted(listdir(R.m, host)) if os.path.isdir(host) else None
 
 
 @method("NSFileManager", "contentsOfDirectoryAtPath:error:")
@@ -1191,18 +1192,18 @@ def _fm_list_url(R, obj, sel):
 def _walk(R: Runtime, guest: str, rel: str = "") -> List[str]:
     """Everything under a folder, each folder before what is in it."""
     host, out = _host(R, guest + "/" + rel if rel else guest), []
-    for n in _listing_of(host):
+    for n in _listing_of(R, host):
         path = f"{rel}/{n}" if rel else n
         out.append(path)
-        full = os.path.join(host, n)
+        full = child(R.m, host, n)
         if os.path.isdir(full) and not os.path.islink(full):
             out += _walk(R, guest, path)
     return out
 
 
-def _listing_of(host: str) -> List[str]:
+def _listing_of(R: Runtime, host: str) -> List[str]:
     try:
-        return sorted(os.listdir(host))
+        return sorted(listdir(R.m, host))
     except OSError:
         return []
 

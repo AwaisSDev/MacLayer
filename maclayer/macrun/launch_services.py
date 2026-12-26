@@ -10,7 +10,9 @@ import math
 import os
 import struct
 
+from .applications import all_apps, with_identifier, with_name
 from .foundation import new_array, new_string, py_str, set_error
+from .foundation_extras import file_url, new_url
 from .libsystem import libc
 from .objc import Runtime
 
@@ -33,7 +35,17 @@ def _default_application(L):
     L.ret(0)
 
 
-@libc("LSCopyApplicationURLsForURL", "LSCopyApplicationURLsForBundleIdentifier", "LSCopyDefaultHandlerForURLScheme",
+@libc("LSCopyApplicationURLsForBundleIdentifier")
+def _with_identifier(L):
+    R = _R(L)
+    path = with_identifier(L.m, py_str(R, L.arg(0))) if L.arg(0) else None
+    if path is None:
+        set_error(R, L.arg(1), "NSOSStatusErrorDomain", NOT_FOUND, "There is no such application.")
+        return L.ret(0)
+    L.ret(R.send(new_array(R, [new_url(R, file_url(path, True))]), "retain"))
+
+
+@libc("LSCopyApplicationURLsForURL", "LSCopyDefaultHandlerForURLScheme",
       "LSCopyDefaultRoleHandlerForContentType", "LSCopyAllHandlersForURLScheme", "LSCopyAllRoleHandlersForContentType")
 def _no_applications(L):
     L.ret(0)
@@ -44,7 +56,18 @@ def _set_handler(L):
     _err(L, NO_PERMISSION)                                # (that is for the user to choose, in Windows' settings)
 
 
-@libc("LSFindApplicationForInfo", "LSGetApplicationForURL", "LSGetApplicationForInfo")
+@libc("LSFindApplicationForInfo")
+def _find_application(L):
+    # (creator, identifier, name, FSRef *, CFURLRef *)
+    R = _R(L)
+    path = with_identifier(L.m, py_str(R, L.arg(1))) if L.arg(1) else None
+    path = path or (with_name(L.m, py_str(R, L.arg(2))) if L.arg(2) else None)
+    if path and L.arg(4):
+        L.m.put_u64(L.arg(4), R.send(new_url(R, file_url(path, True)), "retain"))
+    _err(L, 0 if path else NOT_FOUND)
+
+
+@libc("LSGetApplicationForURL", "LSGetApplicationForInfo")
 def _find(L):
     _err(L, NOT_FOUND)
 
@@ -79,7 +102,7 @@ def _open_all(L):
 def _all(L):
     R = _R(L)
     if L.arg(0):
-        L.m.put_u64(L.arg(0), new_array(R, [R.send(R.send(R.host("NSBundle").addr, "mainBundle"), "bundleURL")]))
+        L.m.put_u64(L.arg(0), R.send(new_array(R, [new_url(R, file_url(p, True)) for p in all_apps(L.m)]), "retain"))
     _err(L, 0)
 
 

@@ -17,6 +17,7 @@ import time
 from typing import Callable, Dict, List, Optional, Tuple
 
 from ..util import MacLayerError
+from .applications import child, listdir
 from .errnos import strerror as darwin_strerror
 
 _FUNCS: Dict[str, Callable] = {}
@@ -2205,7 +2206,7 @@ DT = {"dir": 4, "file": 8, "link": 10}
 def _opendir(L):
     path = L.path(0)
     try:
-        entries = [".", ".."] + sorted(os.listdir(path))
+        entries = [".", ".."] + sorted(listdir(L.m, path))
     except OSError as e:
         L.errno_from(e)
         return L.ret(0)
@@ -2224,12 +2225,12 @@ def _readdir(L):
         return L.ret(0)
     pos[0] += 1
     buf = L.arg(0) + 8  # dirent storage lives inside the DIR handle
-    L.m.write(buf, _dirent(path, entries[pos[0] - 1], pos[0]))
+    L.m.write(buf, _dirent(L.m, path, entries[pos[0] - 1], pos[0]))
     L.ret(buf)
 
 
-def _dirent(path, name: str, number: int) -> bytes:
-    full = os.path.join(path, name)
+def _dirent(m, path, name: str, number: int) -> bytes:
+    full = child(m, path, name)
     kind = DT["link"] if os.path.islink(full) else DT["dir"] if os.path.isdir(full) else DT["file"]
     nb = name.encode()[:1023]
     return struct.pack("<QQHHB", number, number, 21 + len(nb) + 1, len(nb), kind) + nb + b"\0"
@@ -2242,13 +2243,13 @@ def _scandir(L):
 
     path, out, select, compare = L.path(0), L.arg(1), L.arg(2), L.arg(3)
     try:
-        names = [".", ".."] + sorted(os.listdir(path))
+        names = [".", ".."] + sorted(listdir(L.m, path))
     except OSError as e:
         L.errno_from(e)
         return L.ret(-1)
     found = []
     for i, name in enumerate(names):
-        rec = _dirent(path, name, i + 1)
+        rec = _dirent(L.m, path, name, i + 1)
         p = L.malloc_(len(rec))
         L.m.write(p, rec)
         if select and not L.m.call(select, p) & 0xFFFFFFFF:
@@ -2519,7 +2520,7 @@ def _sscanf(L):
 # dyld, the unwinder and other Darwin runtime calls.
 for _module in ("unavailable", "unified_log", "threads", "forking", "signals", "posix", "modes", "darwin", "mach_ports", "terminal", "process", "events", "net", "filelocks", "ttys", "objc", "objc_dynamic", "foundation",
                 "appkit", "pathops", "autolayout", "stackview", "nib", "storyboard", "attributed", "coregraphics", "corefoundation", "dispatch", "watchers",
-                "foundation_extras", "foundation_time", "foundation_calendar", "foundation_plist", "foundation_collections", "foundation_tables", "kvo", "exceptions", "foundation_geometry", "foundation_misc", "appkit_extras", "appkit_tree", "appkit_fonts", "coregraphics_image", "coretext", "gradients", "appkit_controls", "appkit_drawing", "bezier", "foundation_archive", "typedstream", "foundation_decimal", "foundation_net", "websockets", "foundation_units", "foundation_more", "foundation_strings", "foundation_predicate", "foundation_operation", "foundation_task", "foundation_invocation", "foundation_objects", "foundation_values", "foundation_xml", "system_more", "authorization", "eventkit", "corelocation", "iokit", "pcstate", "diskarbitration", "appkit_events", "quartz_events", "appkit_windows", "appkit_scroll", "appkit_containers", "appkit_cursor", "appkit_buttons", "appkit_grid", "appkit_indicators", "appkit_toolbar", "appkit_cells", "appkit_table", "appkit_collection", "appkit_matrix", "appkit_popup", "appkit_spelling", "appkit_rules", "appkit_predicates", "controllers", "bindings", "appkit_fields", "appkit_combo", "appkit_textkit", "appkit_text", "appkit_textview", "uniform_types", "appkit_panels", "richtext", "appkit_pasteboard", "appkit_drag", "appkit_collection_drag", "appkit_popover", "appkit_sharing", "appkit_bitmaps", "pdfkit", "pdfannotation", "cgpdf", "pdfview", "foundation_filewrapper", "file_attributes", "appkit_saving", "posix_more", "cf_streams", "launch_services", "icu", "icu_formats", "apple_events", "sec_transforms", "accessibility", "cf_text", "imageio", "carbon_files", "carbon_events", "screens", "appkit_print", "audio", "coreanimation", "metal", "metal_draw", "metalkit", "javascriptcore", "displays", "appkit_switch", "view_effects", "gestures", "colorspaces", "runloop_observers", "swiftui_host", "trash", "file_icons", "appkit_small", "appkit_alert", "touchbar", "processes", "terminfo", "system_functions", "pixelbuffers", "coreimage", "webkit", "appkit_document", "commoncrypto", "keychain", "localauth", "loginitems", "foundation_rest", "quicklook", "system_rest", "screencapture", "opendirectory", "certificates", "cookies", "storekit", "usernotifications", "xpc", "iosurface", "system_later", "nw", "signing_in", "video", "cryptokit", "swift", "swift_os", "coredata", "appkit_designated", "properties"):
+                "foundation_extras", "foundation_time", "foundation_calendar", "foundation_plist", "foundation_collections", "foundation_tables", "kvo", "exceptions", "foundation_geometry", "foundation_misc", "appkit_extras", "appkit_tree", "appkit_fonts", "coregraphics_image", "coretext", "gradients", "appkit_controls", "appkit_drawing", "bezier", "foundation_archive", "typedstream", "foundation_decimal", "foundation_net", "websockets", "foundation_units", "foundation_more", "foundation_strings", "foundation_predicate", "foundation_operation", "foundation_task", "foundation_invocation", "foundation_objects", "foundation_values", "foundation_xml", "system_more", "authorization", "eventkit", "corelocation", "iokit", "pcstate", "diskarbitration", "appkit_events", "quartz_events", "appkit_windows", "appkit_scroll", "appkit_containers", "appkit_cursor", "appkit_buttons", "appkit_grid", "appkit_indicators", "appkit_toolbar", "appkit_cells", "appkit_table", "appkit_collection", "appkit_matrix", "appkit_popup", "appkit_spelling", "appkit_rules", "appkit_predicates", "controllers", "bindings", "appkit_fields", "appkit_combo", "appkit_textkit", "appkit_text", "appkit_textview", "uniform_types", "appkit_panels", "richtext", "appkit_pasteboard", "appkit_drag", "appkit_collection_drag", "appkit_popover", "appkit_sharing", "appkit_bitmaps", "pdfkit", "pdfannotation", "cgpdf", "pdfview", "foundation_filewrapper", "file_attributes", "appkit_saving", "posix_more", "cf_streams", "launch_services", "icu", "icu_formats", "apple_events", "sec_transforms", "accessibility", "cf_text", "imageio", "carbon_files", "carbon_events", "screens", "appkit_print", "audio", "coreanimation", "metal", "metal_draw", "metalkit", "javascriptcore", "displays", "appkit_switch", "view_effects", "gestures", "colorspaces", "runloop_observers", "swiftui_host", "trash", "file_icons", "appkit_small", "appkit_alert", "touchbar", "processes", "terminfo", "system_functions", "pixelbuffers", "coreimage", "webkit", "appkit_document", "commoncrypto", "keychain", "localauth", "loginitems", "foundation_rest", "quicklook", "spotlight", "system_rest", "screencapture", "opendirectory", "certificates", "cookies", "storekit", "usernotifications", "xpc", "iosurface", "system_later", "nw", "signing_in", "video", "cryptokit", "swift", "swift_os", "coredata", "appkit_designated", "properties"):
     importlib.import_module("." + _module, __package__)
 
 

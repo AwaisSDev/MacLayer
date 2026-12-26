@@ -1140,6 +1140,34 @@ def test_gui_quick_look(tmp_path):
 
 
 @pytest.mark.skipif(not HAVE_PIL, reason="needs Pillow")
+def test_gui_apps_and_spotlight(tmp_path):
+    """The apps MacLayer has unpacked are in /Applications: listed, found by identifier and name, opened, found by Spotlight, whose
+    language of queries also finds files."""
+    import plistlib
+
+    for folder, name, ident in (("a", "First", "org.example.first"), ("b/_stage0/Second", "Second One", "org.example.second")):
+        inside = tmp_path / "cache" / "apps" / folder / f"{name}.app" / "Contents"
+        (inside / "MacOS").mkdir(parents=True)
+        (inside / "Info.plist").write_bytes(plistlib.dumps({"CFBundleIdentifier": ident}))
+    files = tmp_path / "files"
+    (files / "deep").mkdir(parents=True)
+    (files / "short.md").write_text("few")
+    (files / "deep" / "long.txt").write_text("x" * 1000)
+    (files / "deep" / "\u00dcber uns.unknown").write_bytes(b"\0")
+    r = run_mac(DATA / "gui" / "guitest", "finds", env={"MACLAYER_GUI": "image", "MACLAYER_GUI_SCRIPT": "wait:1500;quit",
+                                                        "MACLAYER_CACHE": str(tmp_path / "cache"), "FINDS": guest_path_str(files)})
+    said = r.stderr.decode()
+    assert re.findall(r"^\[appkit\] launch (.*?)\r?$", said, re.M) == ["First.app", "Second One.app", "First.app"]
+    opened = re.findall(r"^\[appkit\] open (.*?)\r?$", said, re.M)
+    assert Path(opened[0]) == files / "a b.txt" and opened[1:] == ["https://example.org/a%20b"]
+    assert [x.rstrip() for x in r.stdout.decode().splitlines()] == [
+        "First.app Second One.app", "inside: 1", "/Applications/First.app /Applications/Second One.app", "none: 1", "opened",
+        "First Second One", "Second One", "Second One", "First Second One",
+        "long.txt", "short.md \u00dcber uns.unknown", "long.txt short.md", "deep long.txt short.md \u00dcber uns.unknown", "\u00dcber uns.unknown",
+        "nonsense: 1", "public.plain-text 1000", "starts 1 0", "First Second One", "1 long.txt"]
+
+
+@pytest.mark.skipif(not HAVE_PIL, reason="needs Pillow")
 def test_gui_alerts():
     """An alert with a view of the program's and a checkbox is a panel; one as a sheet; one of text alone is the host's dialog."""
     assert gui_test("alerts", "wait:800;keys:Second;click:Always do this;click:Rename;wait:300;answer:No;click:Cancel;wait:300") == [

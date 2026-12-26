@@ -15,7 +15,7 @@ import struct
 import sys
 from typing import List, Optional, Tuple
 
-from . import appkit
+from . import appkit, applications
 from .appkit import ViewState, app_state, gui, rect_args, view
 from .fonts import font as _font_state, font_size as _font_size, is_monospaced
 from .foundation import new_array, new_string, py_str
@@ -1573,22 +1573,31 @@ def _ws_center(R, obj, sel):
 
 
 @_new("NSWorkspace", "openFile:", "openFile:withApplication:", "openURL:", "selectFile:inFileViewerRootedAtPath:",
-      "launchApplication:", "openURLs:withAppBundleIdentifier:options:additionalEventParamDescriptor:"
-      "launchIdentifiers:")
+      "launchApplication:", "openURLs:withAppBundleIdentifier:options:additionalEventParamDescriptor:launchIdentifiers:")
 def _ws_open(R, obj, sel):
-    from .foundation_extras import url_text
-
     target = R.x(2)
-    if not target:
+    if not target or sel.startswith("openURLs"):
         return R.ret(0)
-    if sel.startswith("openURLs"):
-        return R.ret(0)
-    text = url_text(R, target) if R.is_kind(target, "NSURL") else py_str(R, target)
-    if sel == "selectFile:inFileViewerRootedAtPath:" or text.startswith("/") or text.startswith("file:"):
-        if text.startswith("file://"):
-            text = text[7:]
-        text = R.m.map_path(text)
-    R.ret(1 if _host_open(text, select=sel.startswith("selectFile")) else 0)
+    if sel == "openURL:":
+        return R.ret(int(_open_url(R, target)))
+    path = py_str(R, target)
+    if sel == "launchApplication:":
+        path = applications.with_name(R.m, path) or path
+    R.ret(int(_open_path(R, path, select=sel.startswith("selectFile"))))
+
+
+def _open_url(R: Runtime, url: int, arguments: List[str] = ()) -> bool:
+    from .foundation_extras import url_path, url_text
+
+    if R.send(url, "isFileURL") & 0xFF:
+        return _open_path(R, url_path(R, url), arguments)
+    return _host_open(url_text(R, url))
+
+
+def _open_path(R: Runtime, path: str, arguments: List[str] = (), select: bool = False) -> bool:
+    """A Mac app starts in MacLayer, anything else opens with what the host has for it."""
+    app = None if select else applications.app_of(R.m, path)
+    return applications.launch(app, list(arguments)) if app else _host_open(R.m.map_path(path), select=select)
 
 
 def _host_open(target: str, select: bool = False) -> bool:
@@ -1615,10 +1624,11 @@ def _host_open(target: str, select: bool = False) -> bool:
 @_new("NSWorkspace", "openURL:configuration:completionHandler:", "openApplicationAtURL:configuration:"
       "completionHandler:")
 def _ws_open_config(R, obj, sel):
-    from .foundation_extras import url_text
+    from .foundation_collections import _items
 
-    if R.x(2) and sel.startswith("openURL"):
-        _host_open(url_text(R, R.x(2)))
+    if R.x(2):
+        given = R.send(R.x(3), "arguments") if R.x(3) else 0
+        _open_url(R, R.x(2), [py_str(R, a) for a in _items(R, given)] if given else [])
     if R.x(4):
         call_block(R, R.x(4), 0, 0)
 
@@ -1632,10 +1642,21 @@ def _ws_reveal(R, obj, sel):
         _host_open(R.m.map_path(url_path(R, u)), select=True)
 
 
-@_new("NSWorkspace", "URLForApplicationWithBundleIdentifier:", "fullPathForApplication:",
-      "absolutePathForAppBundleWithIdentifier:", "URLForApplicationToOpenURL:")
-def _ws_app_url(R, obj, sel):
+@_new("NSWorkspace", "URLForApplicationToOpenURL:")
+def _ws_app_to_open(R, obj, sel):
     R.ret(0)
+
+
+@_new("NSWorkspace", "URLForApplicationWithBundleIdentifier:", "URLsForApplicationsWithBundleIdentifier:", "fullPathForApplication:",
+      "absolutePathForAppBundleWithIdentifier:")
+def _ws_app_url(R, obj, sel):
+    from .foundation_extras import file_url, new_url
+
+    said = py_str(R, R.x(2)) if R.x(2) else ""
+    path = applications.with_name(R.m, said) if sel == "fullPathForApplication:" else applications.with_identifier(R.m, said)
+    if sel.startswith("URLs"):
+        return R.ret(new_array(R, [new_url(R, file_url(path, True))] if path else []))
+    R.ret(0 if not path else new_url(R, file_url(path, True)) if sel.startswith("URL") else new_string(R, path))
 
 
 @_new("NSWorkspace", "frontmostApplication", "menuBarOwningApplication")

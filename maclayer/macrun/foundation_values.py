@@ -13,6 +13,7 @@ import struct
 from typing import Iterator, Optional
 
 from . import foundation_decimal
+from .applications import listdir
 from .foundation import from_python, new_array, new_number, new_string, py_str, to_python
 from .foundation_collections import (NOT_FOUND, _cls_new, _indexes, _iset, _new, _raise, _ranges, _stop_cell, _stopped,
                                      new_dictionary, new_index_set)
@@ -383,7 +384,7 @@ class DirectoryWalk:
     def _folder(self, rel: str, level: int) -> Iterator[int]:
         R = self.R
         try:
-            names = sorted(os.listdir(R.m.map_path(self.guest + "/" + rel)))
+            names = sorted(listdir(R.m, R.m.map_path(self.guest + "/" + rel)))
         except OSError as e:
             if self.handler:
                 cell = R.m.alloc_data(8)
@@ -953,7 +954,7 @@ def _string_complete_path(R, obj, sel):
     types = {t.lower() for t in to_python(R, R.x(5)) or []} if R.x(5) else None
     folder, slash, start = path.rpartition("/")
     try:
-        names = sorted(os.listdir(R.m.map_path(folder + slash or ".")))
+        names = sorted(listdir(R.m, R.m.map_path(folder + slash or ".")))
     except OSError:
         names = []
     hits = [n for n in names if (n.startswith(start) if exact else n.lower().startswith(start.lower())) and

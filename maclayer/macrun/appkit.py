@@ -1572,16 +1572,6 @@ def _workspace(R, cls, sel):
     R.ret(R.data_cells.get("ws") or R.data_cells.setdefault("ws", R.alloc(R.by_addr[cls])))
 
 
-@method("NSWorkspace", "openURL:")
-def _workspace_open(R, obj, sel):
-    import webbrowser
-
-    url = py_str(R, R.send(R.x(2), "absoluteString")) if R.x(2) else ""
-    if url:
-        webbrowser.open(url)
-    R.ret(1)
-
-
 @classmethod_("NSRunningApplication", "currentApplication")
 def _running_app(R, cls, sel):
     R.ret(R.data_cells.get("runapp") or R.data_cells.setdefault("runapp", R.alloc(R.by_addr[cls])))

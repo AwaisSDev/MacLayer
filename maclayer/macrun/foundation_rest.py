@@ -1,4 +1,4 @@
-"""What was still missing here and there: NSFileCoordinator and NSMetadataQuery, lists and "3 hours ago" in words, hard links, NSURLCache's
+"""What was still missing here and there: NSFileCoordinator, lists and "3 hours ago" in words, hard links, NSURLCache's
 sizes, radio buttons made in one call, opening files with a certain program."""
 
 from __future__ import annotations
@@ -12,8 +12,8 @@ from .foundation_extras import _path_arg, _set_error, url_path
 from .icu_formats import SPANS, listed, relative
 from .objc import _HOST_CLASSES, Runtime, call_block, classmethod_, host_block, host_class, method
 
-for _name, _super in (("NSCachedURLResponse", "NSObject"), ("NSFileCoordinator", "NSObject"), ("NSFileAccessIntent", "NSObject"), ("NSMetadataQuery", "NSObject"),
-                      ("NSMetadataItem", "NSObject"), ("NSAccessibilityCustomAction", "NSObject")):
+for _name, _super in (("NSCachedURLResponse", "NSObject"), ("NSFileCoordinator", "NSObject"), ("NSFileAccessIntent", "NSObject"),
+                      ("NSAccessibilityCustomAction", "NSObject")):
     host_class(_name, _super)
 
 
@@ -107,57 +107,6 @@ def _intent(R, cls, sel):
 @method("NSFileAccessIntent", "URL")
 def _intent_url(R, obj, sel):
     R.ret(_state(R, obj).get("url", 0))
-
-
-# ======================================================================= NSMetadataQuery: Spotlight, which knows of nothing here
-@method("NSMetadataQuery", "setPredicate:", "setSearchScopes:", "setSortDescriptors:", "setValueListAttributes:", "setGroupingAttributes:",
-        "setSearchItems:", "setDelegate:", "setOperationQueue:", "setNotificationBatchingInterval:")
-def _query_set(R, obj, sel):
-    if sel != "setNotificationBatchingInterval:":
-        _state(R, obj)[sel] = R.send(R.x(2), "retain") if R.x(2) and sel != "setDelegate:" else R.x(2)
-
-
-@method("NSMetadataQuery", "predicate", "searchScopes", "sortDescriptors", "valueListAttributes", "groupingAttributes", "searchItems",
-        "delegate", "operationQueue")
-def _query_get(R, obj, sel):
-    R.ret(_state(R, obj).get(f"set{sel[0].upper()}{sel[1:]}:", 0))
-
-
-@method("NSMetadataQuery", "startQuery")
-def _query_start(R, obj, sel):
-    from .dispatch import later
-
-    st = _state(R, obj)
-    if st.get("started") or not st.get("setPredicate:"):
-        return R.ret(0)
-    st["started"] = True
-    R.send(obj, "retain")
-
-    def gathered() -> None:
-        post_notification(R, "NSMetadataQueryDidStartGatheringNotification", obj)
-        st["done"] = True
-        post_notification(R, "NSMetadataQueryDidFinishGatheringNotification", obj)
-        R.send(obj, "release")
-    later(R, 0.0, gathered)
-    R.ret(1)
-
-
-@method("NSMetadataQuery", "stopQuery", "enableUpdates", "disableUpdates")
-def _query_stop(R, obj, sel):
-    if sel == "stopQuery":
-        _state(R, obj)["stopped"] = True
-
-
-@method("NSMetadataQuery", "isStarted", "isStopped", "isGathering", "resultCount", "indexOfResult:")
-def _query_flag(R, obj, sel):
-    st = _state(R, obj)
-    R.ret({"isStarted": int(bool(st.get("started"))), "isStopped": int(bool(st.get("stopped"))), "resultCount": 0,
-           "isGathering": int(bool(st.get("started") and not st.get("done"))), "indexOfResult:": 0x7FFFFFFFFFFFFFFF}[sel])
-
-
-@method("NSMetadataQuery", "results", "groupedResults")
-def _query_results(R, obj, sel):
-    R.ret(new_array(R, []))
 
 
 # ======================================================================= NSListFormatter

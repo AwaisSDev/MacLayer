@@ -122,7 +122,7 @@ _answers(0, "DADiskCopyIOMedia", "CSDiskSpaceGetRecoveryEstimate", "SCNetworkInt
 _empty("SCNetworkServiceCopyAll")
 _answers(-25291, "SecKeychainItemCopyAccess", "SecAccessCopyMatchingACLList", "SecACLCopyContents")          # errSecNotAvailable
 _empty("SMCopyAllJobDictionaries")
-_answers(0, "LSSharedFileListItemCopyDisplayName", "MDItemCopyAttribute", "MDItemCopyAttributes", "MDItemCopyAttributeNames", "CKDownloadDirectory",
+_answers(0, "LSSharedFileListItemCopyDisplayName", "CKDownloadDirectory",
          "_CFBundleFlushBundleCaches", "os_trace_debug_enabled", "_os_trace_with_buffer", "CFRunLoopTimerSetTolerance")
 _answers(-1700, "AECoercePtr", "AEBuildAppleEvent")       # errAECoercionFail
 _answers(KERN_FAILURE, "thread_get_exception_ports", "exception_raise", "exception_raise_state", "exception_raise_state_identity",

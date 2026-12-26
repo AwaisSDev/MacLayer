@@ -10,6 +10,7 @@ import struct
 import time
 from typing import List, Optional
 
+from .applications import child, listdir
 from .libsystem import _write_stat, guest_path, libc
 
 # ======================================================================= fts: a walk through directories
@@ -115,13 +116,13 @@ def _fts_open(L):
 def _list(L, walk: _Walk, e: _Entry) -> List[_Entry]:
     if e.children is None:
         try:
-            names = sorted(os.listdir(e.host))
+            names = sorted(listdir(L.m, e.host))
         except OSError:
             e.info, e.children = DNR, []
             return []
         if walk.options & SEEDOT:
             names = [".", ".."] + names
-        e.children = _sorted(L, walk, [_Entry(L, walk, os.path.join(e.host, n), n, e.level + 1, e) for n in names])
+        e.children = _sorted(L, walk, [_Entry(L, walk, child(L.m, e.host, n), n, e.level + 1, e) for n in names])
         for c in e.children:
             if c.name in (".", ".."):
                 c.info = DOT

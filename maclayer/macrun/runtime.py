@@ -1158,6 +1158,12 @@ class Machine:
         for mac, host in sorted(self.path_map.items(), key=lambda kv: -len(kv[0])):
             if path == mac or path.startswith(mac.rstrip("/") + "/"):
                 return host + path[len(mac):]
+        if path.startswith("/Applications"):
+            from .applications import host_path, is_place
+
+            place = host_path(path.rstrip("/")) if is_place(path) else None
+            if place:
+                return place
         from .libsystem import host_path_str
 
         return host_path_str(path)
