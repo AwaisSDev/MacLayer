@@ -68,3 +68,10 @@ def run_windows(exe: Path, args=(), cwd=None, timeout=240, gui=False):
             cmd = [xvfb, "-a"] + cmd
     return subprocess.run(cmd, cwd=cwd or exe.parent, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
                           timeout=timeout)
+
+
+@pytest.fixture(autouse=True)
+def _no_apps_left_behind():
+    """An app that a test runs in this process tells the programs it starts where it is: the programs of later tests are not among them."""
+    yield
+    os.environ.pop("MACLAYER_PATHS", None)

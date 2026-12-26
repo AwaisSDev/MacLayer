@@ -20,6 +20,7 @@
 - Spotlight's queries (`MDQuery`, `NSMetadataQuery`, `MDItem`) look through the apps and the user's folder. There is no index, so the
   contents of files are not searched.
 - `openURL:` for a file whose name has spaces opens that file.
+- Programs made with `maclayer wrap` have what `hdiutil`, `cpio` and `pkgutil` need; without it these stopped there.
 - When a program has ended, its process ends at once. On Windows an app could crash after it was quit, though rarely.
 - `NSURLCache` keeps what programs put there, `NSBackgroundActivityScheduler` keeps to its interval, numbers round as
   `NSDecimalNumberHandler` says.

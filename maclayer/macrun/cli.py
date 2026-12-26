@@ -276,6 +276,10 @@ def windows_python(out: Path, wheels, python_version: str = "3.12") -> Path:
     return site
 
 
+# what a wrapped program needs of maclayer, beside maclayer.macrun
+BESIDE = ("__init__.py", "util.py", "macho.py", "bundle.py", "download.py", "ending.py", "inputs.py", "udif.py")
+
+
 def wrap_program(target: Path, out_root: Path, name: Optional[str] = None, python_version: str = "3.12") -> Path:
     """Package a macOS program or app as a Windows folder with a native .exe launcher.
 
@@ -324,7 +328,7 @@ def wrap_program(target: Path, out_root: Path, name: Optional[str] = None, pytho
     pkg_src = Path(__file__).resolve().parent.parent
     pkg_dst = site / "maclayer"
     pkg_dst.mkdir()
-    for f in ("__init__.py", "util.py", "macho.py", "bundle.py", "download.py"):
+    for f in BESIDE:
         shutil.copy2(pkg_src / f, pkg_dst / f)
     arch = architecture(str(exe))                         # (the libraries for the other processor stay out)
     shutil.copytree(pkg_src / "macrun", pkg_dst / "macrun", ignore=shutil.ignore_patterns(

@@ -6,6 +6,8 @@ import sys
 
 import pytest
 
+ONLY_WITH_THE_CONVERTER = {"icons.py", "launcher_build.py"}                   # (what `wrap` itself uses)
+
 STEPS = """
 import atexit, sys, threading, time
 from maclayer.ending import run
@@ -51,3 +53,28 @@ def test_errors_go_the_usual_way():
 def test_the_command_ends_with_its_code():
     r = subprocess.run([sys.executable, "-m", "maclayer", "run", "there-is-no-such-program"], capture_output=True, text=True, timeout=60)
     assert r.returncode == 1 and "there-is-no-such-program" in r.stderr + r.stdout
+
+
+def test_wrapped_programs_have_what_they_import():
+    """`maclayer wrap` puts maclayer.macrun beside a program, and only those of the other modules that it names."""
+    import ast
+    from pathlib import Path
+
+    import maclayer
+    from maclayer.macrun.cli import BESIDE
+
+    top = Path(maclayer.__file__).parent
+    todo, needed = [(f, len(f.relative_to(top).parts) - 1) for f in (top / "macrun").rglob("*.py")], set()
+    while todo:
+        file, depth = todo.pop()
+        for node in ast.walk(ast.parse(file.read_text("utf-8"))):
+            if not isinstance(node, ast.ImportFrom) or node.level != depth + 1:
+                continue
+            for name in [node.module.split(".")[0]] if node.module else [a.name for a in node.names]:
+                f = top / f"{name}.py"
+                if f.exists() and f.name not in needed:
+                    needed.add(f.name)
+                    if f.name in BESIDE:                   # (what is not there is named below)
+                        todo.append((f, 0))
+    assert "ending.py" in needed and "util.py" in needed
+    assert needed - set(BESIDE) <= ONLY_WITH_THE_CONVERTER
