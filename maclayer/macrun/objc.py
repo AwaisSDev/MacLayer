@@ -1940,6 +1940,8 @@ def _method_record(R: Runtime, c: ObjCClass, sel: str) -> int:
     # one, and what a program puts in the place of NSTextView's must not become every view's)
     if owner.guest or c.guest:
         c = owner
+    elif c is not owner:
+        c.methods[sel] = owner.methods[sel]      # from now on really its own, so that class_addMethod says so as well
     key = (c.addr, sel)
     if key in records:
         return records[key]

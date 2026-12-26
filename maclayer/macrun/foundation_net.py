@@ -979,17 +979,6 @@ def _shared_cache(R, cls, sel):
     R.ret(R.data_cells["url-cache"])
 
 
-@_new("NSURLCache", "removeAllCachedResponses", "removeCachedResponseForRequest:", "setMemoryCapacity:",
-      "setDiskCapacity:", "storeCachedResponse:forRequest:")
-def _cache_noop(R, obj, sel):
-    pass
-
-
-@_new("NSURLCache", "cachedResponseForRequest:", "currentMemoryUsage", "currentDiskUsage")
-def _cache_zero(R, obj, sel):
-    R.ret(0)
-
-
 @_cls_new("NSHTTPCookieStorage", "sharedHTTPCookieStorage")
 def _cookie_storage(R, cls, sel):
     if "cookie-storage" not in R.data_cells:

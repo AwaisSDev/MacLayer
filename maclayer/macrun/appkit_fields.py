@@ -436,9 +436,15 @@ def _field_placeholder(R, obj, sel):
 
 @_new("NSTextField", "setPlaceholderAttributedString:")
 def _field_placeholder_attributed(R, obj, sel):
-    v = view(R, obj)
-    v.placeholder = py_str(R, R.send(R.x(2), "string")) if R.x(2) else ""
+    v, styled = view(R, obj), R.x(2)
+    v.placeholder = py_str(R, R.send(styled, "string")) if styled else ""
+    R.state[("attributed-placeholder", obj)] = R.send(styled, "copy") if styled else 0
     appkit._changed(R, v)
+
+
+@_new("NSTextField", "placeholderAttributedString")
+def _field_placeholder_styled(R, obj, sel):
+    R.ret(R.state.get(("attributed-placeholder", obj), 0))
 
 
 @_new("NSTextField", "textColor")

@@ -12,7 +12,7 @@ from .foundation_extras import _path_arg, _set_error, url_path
 from .icu_formats import SPANS, listed, relative
 from .objc import _HOST_CLASSES, Runtime, call_block, classmethod_, host_block, host_class, method
 
-for _name, _super in (("NSFileCoordinator", "NSObject"), ("NSFileAccessIntent", "NSObject"), ("NSMetadataQuery", "NSObject"),
+for _name, _super in (("NSCachedURLResponse", "NSObject"), ("NSFileCoordinator", "NSObject"), ("NSFileAccessIntent", "NSObject"), ("NSMetadataQuery", "NSObject"),
                       ("NSMetadataItem", "NSObject"), ("NSAccessibilityCustomAction", "NSObject")):
     host_class(_name, _super)
 
@@ -286,6 +286,70 @@ def _cache_size(R, obj, sel):
 @method("NSURLCache", "setMemoryCapacity:", "setDiskCapacity:")
 def _cache_set_size(R, obj, sel):
     _state(R, obj)["memory" if sel[3] == "M" else "disk"] = R.x(2)
+
+
+# What a program puts there itself, as those do that load pictures; maclayer's own downloads do not go through it.
+
+def _cached(R: Runtime, cache: int) -> dict:
+    return _state(R, cache).setdefault("kept", {})
+
+
+def _request_key(R: Runtime, request: int) -> str:
+    url = R.send(request, "URL") if request else 0
+    return py_str(R, R.send(url, "absoluteString")) if url else ""
+
+
+def _response_size(R: Runtime, response: int) -> int:
+    data = R.send(response, "data")
+    return R.send(data, "length") if data else 0
+
+
+@method("NSURLCache", "storeCachedResponse:forRequest:")
+def _cache_store(R, obj, sel):
+    response, key, kept = R.x(2), _request_key(R, R.x(3)), _cached(R, obj)
+    if not key or not response or R.send(response, "storagePolicy") == 2:              # NSURLCacheStorageNotAllowed
+        return
+    old = kept.pop(key, 0)
+    kept[key] = R.send(response, "retain")
+    if old:
+        R.send(old, "release")
+    room = _state(R, obj).get("memory", 512_000)
+    while len(kept) > 1 and sum(_response_size(R, r) for r in kept.values()) > room:   # the oldest go first
+        R.send(kept.pop(next(iter(kept))), "release")
+
+
+@method("NSURLCache", "cachedResponseForRequest:")
+def _cache_find(R, obj, sel):
+    R.ret(_cached(R, obj).get(_request_key(R, R.x(2)), 0))
+
+
+@method("NSURLCache", "removeCachedResponseForRequest:", "removeAllCachedResponses", "removeCachedResponsesSinceDate:")
+def _cache_remove(R, obj, sel):
+    kept = _cached(R, obj)
+    for key in [_request_key(R, R.x(2))] if sel.endswith("ForRequest:") else list(kept):
+        if key in kept:
+            R.send(kept.pop(key), "release")
+
+
+@method("NSURLCache", "currentMemoryUsage", "currentDiskUsage")
+def _cache_usage(R, obj, sel):
+    R.ret(sum(_response_size(R, r) for r in _cached(R, obj).values()) if sel == "currentMemoryUsage" else 0)
+
+
+@method("NSCachedURLResponse", "initWithResponse:data:", "initWithResponse:data:userInfo:storagePolicy:")
+def _cached_response_init(R, obj, sel):
+    long = sel.endswith("storagePolicy:")
+    held = {"response": R.x(2), "data": R.x(3), "userInfo": R.x(4) if long else 0}
+    st = _state(R, obj)
+    for name, value in held.items():
+        st[name] = R.send(value, "copy" if name == "data" else "retain") if value else 0
+    st["storagePolicy"] = R.x(5) if long else 0
+    R.ret(obj)
+
+
+@method("NSCachedURLResponse", "response", "data", "userInfo", "storagePolicy")
+def _cached_response_part(R, obj, sel):
+    R.ret(_state(R, obj).get(sel, 0))
 
 
 @_cls_new("NSURLCache", "setSharedURLCache:")

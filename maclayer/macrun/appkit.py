@@ -1118,6 +1118,7 @@ def _field_text_color(R, obj, sel):
 def _field_placeholder(R, obj, sel):
     v = view(R, obj)
     v.placeholder = py_str(R, R.x(2)) if R.x(2) else ""
+    R.state.pop(("attributed-placeholder", obj), None)
     _changed(R, v)
 
 

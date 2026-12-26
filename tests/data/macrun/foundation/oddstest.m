@@ -90,6 +90,16 @@ extern id objc_getClass(const char *);
                           raiseOnUnderflow:(BOOL)c raiseOnDivideByZero:(BOOL)d;
 - (id)decimalNumberByRoundingAccordingToBehavior:(id)b;
 - (id)decimalNumberByMultiplyingBy:(id)n withBehavior:(id)b;
+- (NSString *)stringByApplyingTransform:(NSString *)t reverse:(BOOL)r;
++ (id)requestWithURL:(id)u;
++ (id)sharedURLCache;
+- (id)initWithURL:(id)u statusCode:(NSInteger)c HTTPVersion:(id)v headerFields:(id)h;
+- (id)initWithResponse:(id)r data:(id)d;
+- (void)storeCachedResponse:(id)c forRequest:(id)r;
+- (id)cachedResponseForRequest:(id)r;
+- (void)removeCachedResponseForRequest:(id)r;
+- (id)response;
+- (id)data;
 + (id)dataWithJSONObject:(id)o options:(NSUInteger)f error:(NSError **)e;
 @end
 
@@ -171,4 +181,19 @@ int main(void) { @autoreleasepool {
     NSData *written = [objc_getClass("NSJSONSerialization") dataWithJSONObject:@[price] options:0 error:nil];
     printf("rounded: %s %s %.9s\n", [[[price decimalNumberByRoundingAccordingToBehavior:two] description] UTF8String],
            [[[price decimalNumberByMultiplyingBy:price withBehavior:two] description] UTF8String], (const char *)[written bytes]);
+    // a chain of ICU's rules
+    NSString *plain = [@"Cr\u00e8me \u201cBr\u00fbl\u00e9e\u201d \u041f\u0440\u0438\u0432\u0435\u0442 \u3055\u304b\u306a"
+                       stringByApplyingTransform:@"Any-Latin; Latin-ASCII; Any-Lower" reverse:NO];
+    printf("transforms: %s %s %d\n", [plain UTF8String],
+           [[@"a, b!" stringByApplyingTransform:@"[:Punctuation:] Remove; Upper" reverse:NO] UTF8String],
+           [@"a" stringByApplyingTransform:@"No-Such" reverse:NO] == nil);
+    // what a program keeps in the cache of its requests is there again
+    NSURL *url = [NSURL URLWithString:@"https://example.org/a.png"];
+    id request = [objc_getClass("NSURLRequest") requestWithURL:url], cache = [objc_getClass("NSURLCache") sharedURLCache];
+    id answer = [[objc_getClass("NSHTTPURLResponse") alloc] initWithURL:url statusCode:200 HTTPVersion:nil headerFields:nil];
+    [cache storeCachedResponse:[[objc_getClass("NSCachedURLResponse") alloc] initWithResponse:answer data:written] forRequest:request];
+    id kept = [cache cachedResponseForRequest:request];
+    printf("cache: %d %lu", [kept response] == answer, (unsigned long)[[kept data] length]);
+    [cache removeCachedResponseForRequest:request];
+    printf(" %d\n", [cache cachedResponseForRequest:request] == nil);
 } return 0; }

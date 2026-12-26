@@ -2127,6 +2127,25 @@ static int texts;
 @implementation NSTextView (Watched)
 - (void)watched_viewWillMoveToWindow:(NSWindow *)w { texts++; [self watched_viewWillMoveToWindow:w]; }
 @end
+extern BOOL class_addMethod(Class, SEL, void *, const char *);
+extern void *class_replaceMethod(Class, SEL, void *, const char *), *method_getImplementation(void *);
+static int fields;
+@interface NSBackgroundActivityScheduler : NSObject
+- (instancetype)initWithIdentifier:(NSString *)i;
+- (void)scheduleWithBlock:(void (^)(void (^)(NSInteger)))b;
+- (void)invalidate;
+@property (readonly) NSString *identifier;
+@property double interval;
+@property BOOL repeats;
+@end
+@interface NSTextField (Noted)
+- (void)noted_viewWillMoveToWindow:(NSWindow *)w;
++ (instancetype)labelWithAttributedString:(NSAttributedString *)s;
+@property (copy) NSAttributedString *placeholderAttributedString;
+@end
+@implementation NSTextField (Noted)
+- (void)noted_viewWillMoveToWindow:(NSWindow *)w { fields++; [self noted_viewWillMoveToWindow:w]; }
+@end
 @interface NSCell (Sizes)
 - (NSSize)cellSize;
 @end
@@ -2166,6 +2185,21 @@ static int texts;
     say(@"texts %d", texts);
     [root addSubview:[[NSTextView alloc] initWithFrame:NSMakeRect(20, 20, 100, 100)]];
     say(@"texts %d", texts);
+    // the careful way: added if the class has none, else exchanged
+    Class field = [NSTextField class];
+    SEL was = @selector(viewWillMoveToWindow:), new = @selector(noted_viewWillMoveToWindow:);
+    void *old = class_getInstanceMethod(field, was), *mine = class_getInstanceMethod(field, new);
+    if (class_addMethod(field, was, method_getImplementation(mine), "v@:@"))
+        class_replaceMethod(field, new, method_getImplementation(old), "v@:@");
+    else
+        method_exchangeImplementations(old, mine);
+    NSTextField *hint = [NSTextField labelWithAttributedString:[[NSAttributedString alloc] initWithString:@"hint" attributes:nil]];
+    [root addSubview:hint];
+    say(@"fields %d", fields);
+    hint.placeholderAttributedString = [[NSAttributedString alloc] initWithString:@"type here" attributes:nil];
+    say(@"%@: %@ %@", hint.stringValue, hint.placeholderAttributedString.string, hint.placeholderString);
+    hint.placeholderString = @"plain";
+    say(@"%@ %d", hint.placeholderString, hint.placeholderAttributedString == nil);
     // a button that is as large as its cell, and a little more
     BigButton *b = [[BigButton alloc] initWithFrame:NSMakeRect(20, 150, 10, 10)];
     b.title = @"Big";
@@ -2198,6 +2232,18 @@ static int texts;
     [turned.layer addSublayer:part];
     [root addSubview:turned];
     say(@"big %d", b.intrinsicContentSize.width > 10 && b.intrinsicContentSize.width < 200);
+    // work that comes back until it is called off
+    static int rounds;
+    NSBackgroundActivityScheduler *work = [[objc_getClass("NSBackgroundActivityScheduler") alloc] initWithIdentifier:@"org.example.work"];
+    work.interval = 0.2;
+    work.repeats = YES;
+    [work scheduleWithBlock:^(void (^done)(NSInteger)) {
+        done(1);
+        if (++rounds == 3) {
+            say(@"%@ every %.1f s: 3 times", work.identifier, work.interval);
+            [work invalidate];
+        }
+    }];
 }
 @end
 

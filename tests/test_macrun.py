@@ -1075,7 +1075,8 @@ def test_gui_habits_of_large_programs(tmp_path):
     """Methods exchanged with the framework's, in NSView and in NSTextView alone; a label that styles its own text; a button
     that asks its cell's size; a picture with cap insets; a picture in a layer of a view whose y goes down."""
     shot = tmp_path / "habits.png"
-    assert gui_test("habits", "wait:100", shot) == ["styled 2 times", "moved 1", "texts 0", "texts 1", "big 1"]
+    assert gui_test("habits", "wait:1500", shot) == ["styled 2 times", "moved 1", "texts 0", "texts 1", "fields 1",
+                                                      "hint: type here type here", "plain 1", "big 1", "org.example.work every 0.2 s: 3 times"]
     from PIL import Image
 
     img = Image.open(shot).convert("RGB")
@@ -1484,7 +1485,7 @@ def test_odds_and_ends(tmp_path):
         "sysctl: 0 648 1 1 oddstest", "glob: 0 2 glob-b.txt glob-a1.txt 1", "no match: -3", "sorted: 9 7 5 3 1",
         "times: 7/12 -0.9167 21/1000 1 1", "invalid: 0 583", "pixels: 1 2 5", "block: 11 0 data", "clusters: 1+2 3+5",
         "disk: disk3s1 apfs 1 1", "entities: <b> AB &none;",
-        "rounded: 2.35 5.5 [2.34567]"]
+        "rounded: 2.35 5.5 [2.34567]", "transforms: creme \"brulee\" privet sakana A B 1", "cache: 1 9 1"]
 
 
 @needs_unicorn

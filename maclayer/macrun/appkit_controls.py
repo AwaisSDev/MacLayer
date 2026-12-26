@@ -364,8 +364,33 @@ def open_url(R: Runtime, url: str) -> bool:
 
 @_new("NSBackgroundActivityScheduler", "initWithIdentifier:")
 def _bas_init(R, obj, sel):
-    R.state[obj] = {"id": py_str(R, R.x(2)) if R.x(2) else "", "interval": 0.0, "repeats": False}
+    R.state[obj] = {"id": R.send(R.x(2), "copy") if R.x(2) else 0, "interval": 0.0, "tolerance": 0.0, "repeats": False, "round": 0}
     R.ret(obj)
+
+
+@_new("NSBackgroundActivityScheduler", "identifier")
+def _bas_id(R, obj, sel):
+    R.ret(R.state[obj]["id"])
+
+
+@_new("NSBackgroundActivityScheduler", "setInterval:", "setTolerance:")
+def _bas_set_time(R, obj, sel):
+    R.state[obj][sel[3].lower() + sel[4:-1]] = R.d(0)
+
+
+@_new("NSBackgroundActivityScheduler", "interval", "tolerance")
+def _bas_time(R, obj, sel):
+    R.ret_d(R.state[obj][sel])
+
+
+@_new("NSBackgroundActivityScheduler", "setRepeats:")
+def _bas_set_repeats(R, obj, sel):
+    R.state[obj]["repeats"] = bool(R.x(2) & 0xFF)
+
+
+@_new("NSBackgroundActivityScheduler", "repeats")
+def _bas_repeats(R, obj, sel):
+    R.ret(int(R.state[obj]["repeats"]))
 
 
 @libc("maclayer_noop_block_invoke")
@@ -385,17 +410,26 @@ def noop_block(R: Runtime) -> int:
 
 @_new("NSBackgroundActivityScheduler", "scheduleWithBlock:")
 def _bas_schedule(R, obj, sel):
-    # run the activity once, a little later, on the main thread; its completion handler does nothing
-    block = R.send(R.x(2), "copy") or R.x(2)
-    backend = appkit.app_state(R).backend
-    if backend is not None:
-        backend.after(1.0, lambda: call_block(R, block, noop_block(R)))
+    """Run on the main thread after the interval, again and again when it repeats, until -invalidate. (macOS picks a good moment within
+    the tolerance around it.) What the program says it finished with changes nothing here."""
+    from .dispatch import later
+
+    block, st = R.send(R.x(2), "copy") or R.x(2), R.state[obj]
+    st["round"] += 1
+    mine = st["round"]
+
+    def fire():
+        if st["round"] != mine:
+            return
+        if st["repeats"] and st["interval"] > 0:
+            later(R, st["interval"], fire)
+        call_block(R, block, noop_block(R))
+    later(R, max(st["interval"], 0.1), fire)
 
 
-@_new("NSBackgroundActivityScheduler", "invalidate", "setInterval:", "setRepeats:", "setTolerance:",
-      "setQualityOfService:")
-def _bas_noop(R, obj, sel):
-    pass
+@_new("NSBackgroundActivityScheduler", "invalidate")
+def _bas_invalidate(R, obj, sel):
+    R.state[obj]["round"] += 1
 
 
 @_new("NSBackgroundActivityScheduler", "shouldDefer")
