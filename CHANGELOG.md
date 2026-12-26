@@ -20,6 +20,7 @@
 - Spotlight's queries (`MDQuery`, `NSMetadataQuery`, `MDItem`) look through the apps and the user's folder. There is no index, so the
   contents of files are not searched.
 - `openURL:` for a file whose name has spaces opens that file.
+- When a program has ended, its process ends at once. On Windows an app could crash after it was quit, though rarely.
 - `NSURLCache` keeps what programs put there, `NSBackgroundActivityScheduler` keeps to its interval, numbers round as
   `NSDecimalNumberHandler` says.
 - What IOKit says about the computer itself, databases that use a write-ahead log, pictures with cap insets, pictures in layers of

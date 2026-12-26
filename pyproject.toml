@@ -29,7 +29,7 @@ run = ["unicorn>=2.1", "kiwisolver>=1.4", "Pillow>=9", "pypdfium2>=4.20", "pypdf
 dev = ["pytest>=7"]
 
 [project.scripts]
-maclayer = "maclayer.cli:main"
+maclayer = "maclayer.cli:script"
 
 [project.gui-scripts]
 maclayer-gui = "maclayer.gui:main"

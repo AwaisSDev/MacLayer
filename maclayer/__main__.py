@@ -1,3 +1,4 @@
 from .cli import main
+from .ending import run
 
-raise SystemExit(main())
+run(main)

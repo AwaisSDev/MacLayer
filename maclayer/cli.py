@@ -437,5 +437,12 @@ def main(argv: Optional[List[str]] = None) -> int:
         return 130
 
 
+def script() -> None:
+    """The command `maclayer`."""
+    from .ending import run
+
+    run(main)
+
+
 if __name__ == "__main__":
-    sys.exit(main())
+    script()
