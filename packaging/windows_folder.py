@@ -61,7 +61,7 @@ def main() -> int:
     out.mkdir(parents=True)
     site = windows_python(out, WHEELS)
     shutil.copytree(ROOT / "maclayer", site / "maclayer", ignore=shutil.ignore_patterns("__pycache__"))
-    make_launcher(out / "maclayer.exe", launch_config("python\\python.exe", ["-I", "-m", "maclayer"], cwd="*", wait=True), console=True,
+    make_launcher(out / "maclayer.exe", launch_config("python\\python.exe", ["-I", "-m", "maclayer"], cwd="*", env={"MACLAYER_EXE": "1"}, wait=True), console=True,
                   version={"product_name": "MacLayer", "file_description": "MacLayer: Mac apps on Windows", "version": __version__,
                            "original_filename": "maclayer.exe"})
     shutil.copy2(ROOT / "LICENSE", out / "LICENSE")

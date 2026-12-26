@@ -261,3 +261,16 @@ def test_a_download_that_breaks_off_is_an_error():
         body, answer, err = _load(req, piece)
         assert answer is None and err[0] == -1005, "NSURLErrorNetworkConnectionLost"
     assert pieces[1:] == [b"half of it"]
+
+
+def test_what_is_typed_into_the_window(tmp_path):
+    from maclayer.cli import COMMANDS, _understood, build_parser
+
+    file = tmp_path / "a program"
+    file.write_bytes(b"")
+    for typed, meant in ((str(file), ["run", str(file)]), ("hex-fiend", ["run", "cask:hex-fiend"]), ("doctor", ["doctor"]), (f'"{file}"', ["run", str(file)]),
+                         ("it's", ["it's"]),
+                         ("cask:skim", ["cask:skim"]), ("--version", ["--version"]), ("maclayer --version", ["--version"]),
+                         ('maclayer run "C:\\My Apps\\A.dmg" x', ["run", "C:\\My Apps\\A.dmg", "x"])):
+        assert _understood(typed) == meant
+    assert set(COMMANDS) == set(build_parser()._subparsers._group_actions[0].choices)

@@ -6,6 +6,7 @@ import argparse
 import json
 import os
 import shutil
+import subprocess
 import sys
 from pathlib import Path
 from typing import List, Optional
@@ -244,7 +245,6 @@ def _swift_version() -> str:
     swift = find_swift()
     if not swift:
         return ""
-    import subprocess
 
     try:
         out = subprocess.run([swift, "--version"], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
@@ -352,19 +352,39 @@ def build_parser() -> argparse.ArgumentParser:
 MAC_FILES = (".app", ".dmg", ".zip", ".pkg", ".tbz", ".tgz", ".xz", ".gz", ".bz2")
 
 
+COMMANDS = ("analyze", "convert", "port", "run", "wrap", "frameworks", "doctor", "cache")
+
+
 def _names_a_program(word: str) -> bool:
     """`maclayer SomeApp.dmg` (also: a file dropped on maclayer.exe) and `maclayer cask:iterm2` mean `maclayer run ...`."""
     return word.startswith(("cask:", "brew:")) or word.rstrip("/\\").lower().endswith(MAC_FILES) and os.path.exists(word)
 
 
 def _own_console() -> bool:
-    """Whether this console was opened for maclayer alone (by a double-click) and closes with it."""
-    if os.name != "nt" or not (sys.stdin and sys.stdin.isatty()):
+    """Whether this console was opened for maclayer.exe alone (by a double-click) and closes with it."""
+    if os.name != "nt" or not os.environ.get("MACLAYER_EXE") or not (sys.stdin and sys.stdin.isatty()):
         return False
     import ctypes
 
-    ids = (ctypes.c_uint32 * 8)()
+    ids = (ctypes.c_uint32 * 8)()                        # (MACLAYER_EXE: see packaging/windows_folder.py)
     return 0 < ctypes.windll.kernel32.GetConsoleProcessList(ids, 8) <= 2         # (the launcher and this)
+
+
+def _understood(wish: str) -> List[str]:
+    """The arguments for what somebody typed or dropped into maclayer's own window: a file, an app's name, or a command."""
+    import shlex
+
+    if os.path.exists(wish.strip('"')):
+        return ["run", wish.strip('"')]
+    try:
+        words = [w.strip('"') for w in shlex.split(wish, posix=False)]
+    except ValueError:                                    # (a quotation mark alone)
+        words = wish.split()
+    if words[0] == "maclayer":
+        return words[1:]
+    if len(words) == 1 and words[0].replace("-", "").isalnum() and words[0] not in COMMANDS and not words[0].startswith("-"):
+        return ["run", f"cask:{words[0].lower()}"]
+    return words
 
 
 def _ask() -> int:
@@ -375,21 +395,14 @@ def _ask() -> int:
           "Just Enter closes this window.\n")
     while True:
         try:
-            wish = input("> ").strip().strip('"')
+            wish = input("> ").strip()
         except (EOFError, KeyboardInterrupt):
             return 0
         if not wish:
             return 0
-        if wish.startswith("maclayer "):
-            wish = wish[9:].strip()
-        import shlex
-
-        words = [wish] if os.path.exists(wish) else [w.strip('"') for w in shlex.split(wish, posix=False)]
-        if len(words) == 1 and not _names_a_program(words[0]) and not os.path.exists(words[0]):
-            words[0] = f"cask:{words[0]}"
-        try:
-            main(words)
-        except SystemExit:                                # (what argparse and programs that end do)
+        try:                                              # (a process for each: what goes wrong in one does not end this window)
+            subprocess.call([sys.executable, "-m", "maclayer", *_understood(wish)], env={**os.environ, "MACLAYER_EXE": ""})
+        except KeyboardInterrupt:
             pass
         print()
 
