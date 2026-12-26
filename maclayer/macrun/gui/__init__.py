@@ -32,6 +32,7 @@ class Backend:
         self.script: List[str] = [s.strip() for s in os.environ.get("MACLAYER_GUI_SCRIPT", "").split(";")
                                   if s.strip()]
         self.script_started = False
+        self.script_turn = 0                               # how many steps have been planned
         self.error: Optional[BaseException] = None
         self._widths = {}
         self.answers: List[List[str]] = []    # what the script chooses in the next file dialogs
@@ -389,7 +390,7 @@ class Backend:
         if self.script_started or not self.script:
             return
         self.script_started = True
-        delay = 0.3
+        delay, steps = 0.3, []
         for step in self.script:
             cmd, _, arg = step.partition(":")
             if cmd == "wait":
@@ -398,10 +399,31 @@ class Backend:
             if cmd == "shot":
                 # draw once first: work a view starts while drawing (glyph loading, layout passes,
                 # image decoding on other threads) then has time to finish before the picture
-                self.after(delay, lambda: self._step("prerender", ""))
-                delay += 0.5
-            self.after(delay, lambda c=cmd, a=arg: self._step(c, a))
-            delay += 0.2
+                steps.append((delay, "prerender", ""))
+                delay = 0.5
+            steps.append((delay, cmd, arg))
+            delay = 0.2
+        self._play(steps, 0)
+
+    def _play(self, steps: List[Tuple[float, str, str]], at: int) -> None:
+        """A step of the script when its time has come, counted from the end of the one before; from its beginning if that does
+        not end (an alert waits for the next one to answer it)."""
+        if at == len(steps):
+            return
+        delay, cmd, arg = steps[at]
+        turn = self.script_turn
+
+        def run():
+            if self.script_turn != turn:                   # (planned anew)
+                return
+            self.script_turn += 1
+            self._play(steps, at + 1)
+            after = self.script_turn
+            self._step(cmd, arg)
+            if self.waits() and self.script_turn == after:
+                self.script_turn += 1
+                self._play(steps, at + 1)
+        self.after(delay, run)
 
     def _step(self, cmd: str, arg: str) -> None:
         from .. import appkit

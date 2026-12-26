@@ -1177,7 +1177,7 @@ def _given_text(R: Runtime, e: TextEditor, obj: int) -> AttributedText:
     return AttributedText(py_str(R, obj), e.attributes_here())
 
 
-def insert_text(R: Runtime, e: TextEditor, given: int, loc: int = NOT_FOUND, n: int = 0) -> None:
+def insert_text(R: Runtime, e: TextEditor, given: int, loc: int = NOT_FOUND, n: int = 0) -> bool:
     a = e.content
     if loc != NOT_FOUND:
         start, end = a.index(loc), a.index(loc + n)
@@ -1186,7 +1186,20 @@ def insert_text(R: Runtime, e: TextEditor, given: int, loc: int = NOT_FOUND, n: 
     else:
         start, end = e.start, e.end
     e.marked = None
-    e.put(start, end, _given_text(R, e, given))
+    return e.put(start, end, _given_text(R, e, given))
+
+
+@method("NSTextView", "performValidatedReplacementInRange:withAttributedString:")
+def _tv_validated(R, obj, sel):
+    """A change as if the user had made it: asked for, told, and one to undo. Answers whether it was allowed."""
+    from .appkit_text import editor
+    from .textedit import char_index
+
+    e = editor(R, obj)
+    if isinstance(e, TextEditor):
+        return R.ret(int(insert_text(R, e, R.x(4), R.x(2), R.x(3))))
+    text = py_str(R, R.send(R.x(4), "string"))
+    R.ret(int(e is not None and e.replace(char_index(e.text, R.x(2)), char_index(e.text, R.x(2) + R.x(3)), text)))
 
 
 @method("NSTextView", "insertCompletion:forPartialWordRange:movement:isFinal:")

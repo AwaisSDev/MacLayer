@@ -1098,8 +1098,9 @@ def test_gui_main_thread_waits():
 
 
 def test_gui_closed_windows():
-    """A weak reference to a closed window becomes nil, unless something else still refers to it."""
-    assert gui_test("passing", "wait:9000") == ["windows 4", "known 0 kept 1 listed 1"]
+    """A weak reference to a closed window becomes nil, unless something else still refers to it; a window's own -makeKeyWindow
+    is called each time it is shown as the key window."""
+    assert gui_test("passing", "wait:9000") == ["make key: visible 1, key 0 then 1"] * 2 + ["windows 4", "known 0 kept 1 listed 1"]
 
 
 @pytest.mark.skipif(not HAVE_PIL, reason="needs Pillow")
@@ -1307,10 +1308,11 @@ def test_gui_text_view():
     assert out[:6] == ["font kept, length 89, container 345", "line 0 at 0+40", "line 1 at 40+32", "line 2 at 72+12",
                        "line 3 at 84+5", "begin"]
     first = "The quick brown fox jumps over the lazy dog, and then it does so again."
-    more = first.replace("lazy", "lazy lazy")
-    assert out[6:] == [x for a, b in (("2+0 changes 2", "Hi" + first), ("0+0 changes 3", first), (0, "escape"),
-                                      ("35+5 changes 5", first), ("45+0 changes 8", more), ("44+1 changes 8", more),
-                                      ("1+51 changes 8", more))
+    then = "A" + first[3:]                                   # (Escape writes A for The, after it was not allowed to write #)
+    more = then.replace("dog, ", "dog, dog, ")
+    assert out[6:] == [x for a, b in (("2+0 changes 2", "Hi" + first), ("0+0 changes 3", first), (0, "escape 1 1"),
+                                      ("38+5 changes 6", then), ("48+0 changes 9", more), ("47+1 changes 9", more),
+                                      ("1+54 changes 9", more))
                        for x in ([f'{a} "{b}', "Second line", 'Third"'] if a else [b])]
 
 
@@ -1594,6 +1596,7 @@ def test_odds_and_ends(tmp_path):
         "disk: disk3s1 apfs 1 1", "entities: <b> AB &none;",
         "rounded: 2.35 5.5 [2.34567]", "transforms: creme \"brulee\" privet sakana A B 1", "cache: 1 9 1",
         "folders: ~/.Trash ~/Documents /Library/Application Support /System/Library 3328 1 0",
+        "a lone dot: 9%     3 7 |0.2",
         "numbers: 360 -99,999,999,999,999,999,999.13 123,4567.89 -€1,234.50 $7.00 1.234,50_€ 012.34 kg 0.00123",
         "read: 1234.5 1 0 1 20000000000000000000.01"]
 

@@ -3,7 +3,8 @@
 ## 1.1 (in progress)
 
 - Raycast 1.50, the official and unmodified app, opens: the launcher, its search with fuzzy matching, its commands and their views,
-  finding and starting apps, Search Files with previews, Clipboard History with what was copied, its panel of actions (Command+K), its hot key (Option+Space), Return, Escape and the arrow keys.
+  finding and starting apps, Search Files with previews, the calculator, Clipboard History with what was copied, its settings, its panel of
+  actions (Command+K), its hot key (Option+Space), Return, Escape, the arrow keys, and Command+A, C, X and V.
 - Handlers of programs that were started (`terminationHandler`, `readabilityHandler`) and timers of other queues run on threads of their
   own, as on a Mac. The main thread may wait for them.
 - Text transforms in ICU's language (`Any-Latin; Latin-ASCII; Lower`), with Cyrillic, Greek, Kana, Hangul, Hebrew and Arabic letters.
@@ -27,6 +28,9 @@
 - Views that have only `updateLayer` are asked for it, and get a layer if they need one; a table tells its heading (`setTableView:`).
 - `NSNumberFormatter` is new: exact decimals (`NSDecimalNumber`), rounding modes, significant digits, patterns (`#,##0.00`), currencies,
   and the separators of the locale.
+- A window that is shown as the key window is told by `makeKeyWindow`, so programs that answer it themselves notice. One that only
+  comes to the front leaves the keyboard to the window that has it.
+- `performValidatedReplacementInRange:withAttributedString:` of text views; `%.f` means no decimals in `NSString` formats too.
 - `fittingSize` of a label that is to be so wide is as high as its text is then.
 - `URLForDirectory:inDomain:…` knows every folder and domain. Before, it said that the Trash was the user's own folder, so programs that leave
   the Trash out found nothing there.

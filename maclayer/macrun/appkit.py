@@ -478,7 +478,8 @@ def _chain(R: Runtime, win: int) -> Iterator[int]:
 
 def key_window(R: Runtime) -> int:
     ws = [w for w in app_state(R).windows if window(R, w).visible and not window(R, w).closed]
-    return ws[-1] if ws else 0
+    known = R.data_cells.get("key-window", 0)              # (one in front of it need not have the keyboard)
+    return known if known in ws else ws[-1] if ws else 0
 
 
 def find_target(R: Runtime, action: str, target: int = 0) -> int:

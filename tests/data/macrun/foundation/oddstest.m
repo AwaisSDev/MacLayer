@@ -238,6 +238,7 @@ int main(void) { @autoreleasepool {
     printf(" %d %d\n", [files fileExistsAtPath:[first path]], [[first path] isEqual:[second path]]);
     [files removeItemAtURL:first error:nil];
     [files removeItemAtURL:second error:nil];
+    printf("%s\n", [[NSString stringWithFormat:@"a lone dot: %.f%% %5.f %.d %.s|%.*f", 9.0, 2.6, 7, "gone", 1, 0.25] UTF8String]);
     // numbers as text: decimals of any length, currencies and separators of a locale, patterns, rounding, and back
     Class formatters = objc_getClass("NSNumberFormatter"), decimals = objc_getClass("NSDecimalNumber");
     id f = [formatters new], us = [objc_getClass("NSLocale") localeWithLocaleIdentifier:@"en_US"];

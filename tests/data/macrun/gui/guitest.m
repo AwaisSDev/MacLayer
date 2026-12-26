@@ -351,6 +351,12 @@ static Node *node(NSString *name, NSArray *children) {
 @end
 
 // ---------------------------------------------------------------- a text view: typing, selecting, undo, its delegate
+@interface NSAttributedString (Plain)
+- (instancetype)initWithString:(NSString *)s;
+@end
+@interface NSTextView (Validated)
+- (BOOL)performValidatedReplacementInRange:(NSRange)r withAttributedString:(NSAttributedString *)s;
+@end
 @interface Editor : NSObject <NSApplicationDelegate> @property (strong) NSTextView *text; @property int changes; @end
 @implementation Editor
 - (void)start {
@@ -378,7 +384,10 @@ static Node *node(NSString *name, NSArray *children) {
 }
 - (BOOL)textView:(NSTextView *)t doCommandBySelector:(SEL)s {
     if (s != @selector(cancelOperation:)) return NO;
-    say(@"escape");
+    NSAttributedString *no = [[NSAttributedString alloc] initWithString:@"#"], *yes = [[NSAttributedString alloc] initWithString:@"A"];
+    BOOL refused = ![t performValidatedReplacementInRange:NSMakeRange(0, 3) withAttributedString:no];
+    say(@"escape %d %d", refused, [t performValidatedReplacementInRange:NSMakeRange(0, 3) withAttributedString:yes]);
+    t.selectedRange = NSMakeRange(0, 0);
     return YES;
 }
 - (void)textDidBeginEditing:(NSNotification *)n { say(@"begin"); }
@@ -2370,10 +2379,22 @@ extern unsigned long long dispatch_time(unsigned long long, long long);
 // ---------------------------------------------------------------- windows that are gone when they are closed, and some that are not
 @interface NSWindow (Passing)
 @property BOOL releasedWhenClosed;
+@property (readonly, getter=isKeyWindow) BOOL keyWindow;
+@property (readonly, getter=isVisible) BOOL visible;
 - (void)close;
+- (void)makeKeyWindow;
+- (void)orderOut:(id)sender;
 @end
 @interface NSApplication (Passing)
 - (NSArray *)windows;
+@end
+@interface Noticing : NSWindow @end                         // told that it becomes the key window, however that comes about
+@implementation Noticing
+- (void)makeKeyWindow {
+    BOOL before = self.isKeyWindow;
+    [super makeKeyWindow];
+    say(@"make key: visible %d, key %d then %d", self.visible, before, self.isKeyWindow);
+}
 @end
 @interface Passing : NSObject
 @property (weak) NSWindow *known;
@@ -2397,6 +2418,11 @@ static NSWindow *passing(NSString *title) {
     self.kept = self.keeper;
     self.list = [NSMutableArray arrayWithArray:@[passing(@"listed")]];
     self.listed = self.list[0];
+    Noticing *own = [[Noticing alloc] initWithContentRect:NSMakeRect(0, 0, 200, 100) styleMask:15 backing:2 defer:NO];
+    [own makeKeyAndOrderFront:nil];
+    [own orderOut:nil];
+    [own makeKeyAndOrderFront:nil];
+    [own close];
     [self performSelector:@selector(shut) withObject:nil afterDelay:0.01];
 }
 - (void)shut {

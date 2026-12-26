@@ -14,7 +14,7 @@ from .libsystem import libc
 
 WANTED = [w for w in os.environ.get("MACLAYER_LOG", "").lower().split(",") if w]
 _KINDS = {0: "default", 1: "info", 2: "debug", 16: "error", 17: "fault"}
-_SPEC = re.compile(rb"%(?:\{([^}]*)\})?([-+ #0']*)(\*|\d+)?(?:\.(\*|\d+))?(hh|h|ll|l|j|z|t|L|q)?([diouxXeEfFgGaAcCsSpPnm@%])")
+_SPEC = re.compile(rb"%(?:\{([^}]*)\})?([-+ #0']*)(\*|\d+)?(?:\.(\*|\d*))?(hh|h|ll|l|j|z|t|L|q)?([diouxXeEfFgGaAcCsSpPnm@%])")
 
 
 def message(L, fmt: bytes, buf: bytes) -> str:
@@ -47,6 +47,8 @@ def message(L, fmt: bytes, buf: bytes) -> str:
             kind, raw = next(left, (0, b""))
         elif digits.isdigit():
             limit = int(digits)
+        elif m[4] == b"":                                  # (a lone dot is none)
+            limit = 0
         if conv in "sS":
             p = number(raw, False)
             text = "(null)" if not p else (L.m.read(p, limit) if limit is not None and limit >= 0 else L.m.cstr(p)).split(b"\0")[0].decode("utf-8", "replace")

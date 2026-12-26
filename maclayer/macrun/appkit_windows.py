@@ -121,7 +121,13 @@ def show(R: Runtime, win: int, key: bool, front: bool = True) -> None:
 
 @method("NSWindow", "makeKeyAndOrderFront:", "makeKeyWindow", "makeMainWindow")
 def _win_make_key(R, obj, sel):
-    if sel == "makeKeyAndOrderFront:" or window(R, obj).visible:
+    """In front first, then key by the message a program's own window may answer (a launcher that stays open notices it there)."""
+    from .coreanimation import overridden
+
+    if sel == "makeKeyAndOrderFront:" and overridden(R, obj, "makeKeyWindow"):
+        show(R, obj, False)
+        R.send(obj, "makeKeyWindow")
+    elif sel == "makeKeyAndOrderFront:" or window(R, obj).visible:
         show(R, obj, True)
 
 

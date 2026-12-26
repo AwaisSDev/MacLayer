@@ -212,7 +212,7 @@ def from_python(R: Runtime, value) -> int:
     return 0
 
 
-_SPEC = re.compile(r"%(\d+\$)?([-+ #0']*)(\*(?:\d+\$)?|\d+)?(?:\.(\*(?:\d+\$)?|\d+)?)?(hh|h|ll|l|j|z|t|L|q)?"
+_SPEC = re.compile(r"%(\d+\$)?([-+ #0']*)(\*(?:\d+\$)?|\d+)?(?:\.(\*(?:\d+\$)?|\d*))?(hh|h|ll|l|j|z|t|L|q)?"
                    r"([@diouxXDUOeEfFgGaAcCsSp%])")
 
 
