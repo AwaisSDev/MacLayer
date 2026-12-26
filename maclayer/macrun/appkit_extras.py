@@ -657,15 +657,15 @@ def _tinted(rgba: bytes, color) -> bytes:
     return bytes(out)
 
 
-def draw_image(R: Runtime, obj: int, device_rect, painter, alpha: float = 1.0, tint=None) -> None:
-    """Draw an image upright into a rectangle of the painter."""
+def draw_image(R: Runtime, obj: int, device_rect, painter, alpha: float = 1.0, tint=None, shape: bool = False) -> None:
+    """Draw an image upright into a rectangle of the painter (shape: only what it covers, in the tint)."""
     if painter is None or not hasattr(painter, "image") or not obj:
         return
     px = image_rgba(R, obj)
     if px is None:
         return
     w, h, data = _with_caps(_img(R, obj), px, *device_rect[2:])
-    if _img(R, obj).template:
+    if _img(R, obj).template or shape:
         data = _tinted(data, tint or (0.0, 0.0, 0.0, 0.85))
     painter.image(device_rect, w, h, data, alpha)
 

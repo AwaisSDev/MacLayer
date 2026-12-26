@@ -150,7 +150,9 @@ class Styles:
         if a:
             from .appkit_textkit import attachment_size
 
-            s.attachment = (a,) + attachment_size(R, a)
+            from .gui.draw import line_height
+
+            s.attachment = (a,) + attachment_size(R, a, line_height(s.font))
         s.paragraph = paragraph_style(R, get("NSParagraphStyle"))
         s.advances = self.advances(s.font)
         return s

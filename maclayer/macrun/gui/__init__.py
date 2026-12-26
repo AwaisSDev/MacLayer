@@ -203,6 +203,7 @@ class Backend:
 
         from ..coreanimation import begin_view, clip_view, end_view, layer_of
         from ..view_effects import Group, effects
+        from ..visual_effect import draw_material, is_effect
 
         R = self.R
         # (every view begins on a whole pixel, as on a Mac: else thin lines would be spread over two, and hardly show)
@@ -251,6 +252,8 @@ class Backend:
             st = layer_of(R, v)
             p.push(rect[0], rect[1], None if whole and not v.custom_draw else seen)
             try:
+                if is_effect(R, v.obj):
+                    draw_material(R, v, p)
                 if st is not None:
                     begin_view(R, v, p)
                 if st is None or not R.state.get(("update-layer", v.obj)):

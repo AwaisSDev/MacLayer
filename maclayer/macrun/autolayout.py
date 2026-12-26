@@ -683,9 +683,12 @@ def intrinsic_size(R: Runtime, v, ask_program: bool = True) -> Tuple[float, floa
     if v.kind in ("checkbox", "radio"):
         return text_w + 22, max(18.0, text_h)
     if v.kind == "label":
-        from .appkit_labels import label_size, preferred_width, text_mode
+        from .appkit_labels import label_size, preferred_width, styled_layout, text_mode
 
         limit = preferred_width(R, v)
+        styled = styled_layout(R, v)
+        if styled is not None:
+            text_w, text_h = styled.size()
         if limit and text_w + 4 > limit and text_mode(R, v)[0]:
             return label_size(R, v, limit)
         return text_w + 4, text_h + 2
@@ -777,6 +780,7 @@ def _strength(kiwi, priority: float):
 STAY_NEAR = 0.01                                            # weaker than any priority
 STAY_SMALL = 1.0                                            # too, but wins over all that would stay near
 FRAME_PRIORITY = 990.0                                      # what holds a view that is placed by its frame
+PREFERRED_PRIORITY = 501.0                                  # a view controller's preferredContentSize (more than a window's size)
 
 
 def layout_window(R: Runtime, w) -> bool:
@@ -825,6 +829,16 @@ def _wrapped_heights(R: Runtime, views, var, used: Dict[int, float]) -> Dict[int
         if abs(need - used.get(v.obj, high)) > 0.5:
             out[v.obj], off = need, True
     return out if off else used
+
+
+def _preferred_sizes(R: Runtime) -> Dict[int, Tuple[float, float]]:
+    """view -> the size its view controller would like it to have."""
+    wishes = {}
+    for vc, size in R.data_cells.get("preferred-sizes", {}).items():
+        v = R.state.get(("vc", vc), {}).get("view", 0)
+        if v:
+            wishes[v] = size
+    return wishes
 
 
 def _solve(R: Runtime, w, again: bool = False, fit: bool = False, near: bool = False,
@@ -901,6 +915,7 @@ def _solve(R: Runtime, w, again: bool = False, fit: bool = False, near: bool = F
     constrained = set()
     for c in cons:
         constrained.update(i for i in (c.first, c.second) if i)
+    wishes = _preferred_sizes(R)
     for v in views:
         if v is root:
             continue
@@ -938,6 +953,10 @@ def _solve(R: Runtime, w, again: bool = False, fit: bool = False, near: bool = F
                 hug, resist = min(priority_of(v, "hug", axis), FRAME_PRIORITY - 10), priority_of(v, "resist", axis)
                 solver.addConstraint((dim <= size) | _strength(kiwi, hug))
                 solver.addConstraint((dim >= size) | _strength(kiwi, resist))
+        # a controller's view inside another has the size it prefers, unless something says more firmly otherwise
+        for dim, size in zip((vv.width, vv.height), wishes.get(v.obj, ())):
+            if size > 0:
+                solver.addConstraint((dim == size) | _strength(kiwi, PREFERRED_PRIORITY))
         # stay near the current frame when underdetermined; what a stack holds is as small as the constraints in it allow
         around = view(R, v.superview).stack if v.subviews and v.obj in constrained and in_stack(R, v) else None
         for e in (vv.left == x, vv.top == y):

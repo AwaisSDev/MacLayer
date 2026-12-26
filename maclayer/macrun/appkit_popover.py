@@ -8,7 +8,7 @@ from typing import List
 from . import appkit
 from .appkit import view, window
 from .appkit_extras import APPKIT_MODULES, bag_value
-from .autolayout import fitting_size
+from .autolayout import fitting_size, request_layout
 from .foundation import new_array, new_string, post_notification, py_str
 from .foundation_collections import _items
 from .objc import _HOST_CLASSES, Runtime, host_class, method
@@ -234,10 +234,23 @@ def _preferred(R, obj, sel):
 
 @method("NSViewController", "setPreferredContentSize:")
 def _set_preferred(R, obj, sel):
-    R.state[("preferred-size", obj)] = (R.d(0), R.d(1))
+    size = (R.d(0), R.d(1))
+    if R.state.get(("preferred-size", obj)) == size:
+        return
+    R.state[("preferred-size", obj)] = size
+    R.data_cells.setdefault("preferred-sizes", {})[obj] = size         # (Auto Layout minds it: see autolayout._solve)
+    request_layout(R)
+    above = R.state.get(("parent-controller", obj)) or R.state.get(("presented-in", obj), (0, 0, 0))[2]
+    if above:
+        R.send(above, "preferredContentSizeDidChangeForViewController:", obj)
     for o in R.data_cells.get("popovers", []):
         if popover(R, o).controller == obj:
             place(R, o)
+
+
+@method("NSViewController", "preferredContentSizeDidChangeForViewController:")
+def _preferred_changed(R, obj, sel):
+    pass                                                   # (for a program's own containers)
 
 
 @method("NSViewController", "presentViewControllerAsSheet:", "presentViewControllerAsModalWindow:")

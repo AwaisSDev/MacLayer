@@ -141,8 +141,13 @@ def _slider_cell_init(R, obj, sel):
 
 @_new("NSCell", "initTextCell:", "initImageCell:")
 def _cell_init_text(R, obj, sel):
-    key = "stringValue" if sel == "initTextCell:" else "image"
-    R.state.setdefault(("props", obj), {})[key] = (R.x(2), 0.0)
+    from .appkit_cells import cell_kind
+
+    value, key = R.x(2), "image"
+    if sel == "initTextCell:":                             # (a button's title; the text of others is their value)
+        key = "title" if cell_kind(R, obj) in ("button", "checkbox", "radio", "popup") else "objectValue"
+        value = R.send(value, "copy") if value else 0
+    R.state.setdefault(("props", obj), {})[key] = (value, 0.0)
     R.ret(obj)
 
 

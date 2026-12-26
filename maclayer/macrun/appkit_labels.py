@@ -53,8 +53,47 @@ def frame_style(R: Runtime, v) -> Tuple[bool, bool]:
     return bezel, back
 
 
+def styled_layout(R: Runtime, v, width: float = 0.0):
+    """The lines of a label whose text has looks of its own: fonts, colours, pictures. None for one with plain text."""
+    value = R.state.get(("attributed-value", v.obj))
+    if not value or v.kind != "label" or not v.text:
+        return None
+    from .attributed import _atext
+    from .textlayout import FAR, Layout
+
+    wraps, _mode, most = text_mode(R, v)
+    lay = Layout(R, _atext(R, value), width if width > 0 else FAR, v.font)
+    lay.wraps = wraps
+    if width > 0:
+        lay.limit(most if wraps else 1 if "\n" not in v.text else 0, 0.0)
+    lay.ensure()
+    return lay
+
+
+def draw_styled(R: Runtime, p, v, rect, ink) -> bool:
+    x, y, w, h = rect
+    lay = styled_layout(R, v, max(1.0, w - 3.9))
+    if lay is None:
+        return False
+    wide, high = lay.size()
+    spare = 0.0 if any(ln.x for q in lay.paragraphs for ln in q.lines) else max(0.0, w - 4 - wide)
+    x += 2 + (spare / 2 if v.alignment == 1 else spare if v.alignment == 2 else 0.0)
+    if high < h and sum(len(q.lines) for q in lay.paragraphs) == 1:
+        y += (h - high) / 2
+    from .appkit import painting
+
+    with painting(R, v, p):                                # (attachment cells of the program's own draw themselves in it)
+        lay.draw_background(p, x, y, 0, len(lay.text.text))
+        lay.draw(p, x, y, ink=ink)
+    return True
+
+
 def label_size(R: Runtime, v, width: float) -> Tuple[float, float]:
     """The size of a label's text when it may be no wider than this."""
+    styled = styled_layout(R, v, max(1.0, width - 3.9))
+    if styled is not None:
+        wide, high = styled.size()
+        return min(wide + 4.0, width), high + 2.0
     from .appkit import gui
     from .gui.draw import line_height, wrap
 

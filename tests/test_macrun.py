@@ -1076,7 +1076,7 @@ def test_gui_habits_of_large_programs(tmp_path):
     that asks its cell's size; a picture with cap insets; a picture in a layer of a view whose y goes down."""
     shot = tmp_path / "habits.png"
     assert gui_test("habits", "wait:1500", shot) == ["styled 2 times", "moved 1", "texts 0", "texts 1", "fields 1",
-                                                      "hint: type here type here", "plain 1", "big 1", "fits 1 1", "selected 0", "reloaded 0 told 2 kind 1", "again 2",
+                                                      "hint: type here type here", "plain 1", "big 1", "fits 1 1", "wide 1", "selected 0", "reloaded 0 told 2 kind 1", "again 2",
                                                       "org.example.work every 0.2 s: 3 times"]
     from PIL import Image
 
@@ -1086,6 +1086,8 @@ def test_gui_habits_of_large_programs(tmp_path):
                        (20, 110, "red"), (20, 130, "blue")):
         r, _g, b = img.getpixel((left + x, top + y))
         assert (r > 200 and b < 60) if want == "red" else (b > 200 and r < 60), (x, y, want, (r, b))
+    r, _g, b = img.getpixel((147, img.height - 40))        # the picture in a label's text
+    assert b > 200 and r < 60
     r, g, b = img.getpixel((270, img.height - 230))        # the selected row, without a highlight
     assert min(r, g, b) > 200
 
@@ -1098,6 +1100,22 @@ def test_gui_main_thread_waits():
 def test_gui_closed_windows():
     """A weak reference to a closed window becomes nil, unless something else still refers to it."""
     assert gui_test("passing", "wait:9000") == ["windows 4", "known 0 kept 1 listed 1"]
+
+
+@pytest.mark.skipif(not HAVE_PIL, reason="needs Pillow")
+def test_gui_launcher_panels(tmp_path):
+    """A controller's preferredContentSize decides the size of views that are only pinned to each other, and the controller above
+    is told; the material of an NSVisualEffectView in the shape of its mask; attachment cells that place and draw themselves."""
+    shot = tmp_path / "launcher.png"
+    assert gui_test("launcher", "wait:1500", shot) == ["would like 190 x 90", "key 40 wide", "panel 200 x 100", "would like 290 x 190",
+                                                     "panel 300 x 200 at 90"]
+    from PIL import Image
+
+    img = Image.open(shot).convert("RGB")
+    top = img.height - 300                                 # (a title bar)
+    for x, y, want in ((50, 40, "blue"), (240, 190, "light"), (110, 280, "light"), (91, 289, "red"), (388, 92, "red"), (60, 200, "red")):
+        r, g, b = img.getpixel((x, top + y))
+        assert {"blue": b > 200 and r < 60, "red": r > 200 and b < 60, "light": min(r, g, b) > 235}[want], (x, y, want, (r, g, b))
 
 
 @pytest.mark.skipif(not HAVE_PIL, reason="needs Pillow")

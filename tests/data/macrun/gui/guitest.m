@@ -2174,6 +2174,13 @@ static int fields;
 - (BOOL)isNSString__;
 - (BOOL)isNSArray__;
 @end
+@interface NSTextAttachment : NSObject
+@property (strong) NSImage *image;
+@end
+@interface NSAttributedString (Pictures)
++ (NSAttributedString *)attributedStringWithAttachment:(NSTextAttachment *)a;
+- (void)appendAttributedString:(NSAttributedString *)s;
+@end
 @interface NSTableView (Highlight)
 @property NSInteger selectionHighlightStyle;
 @end
@@ -2249,6 +2256,20 @@ static int fields;
                          initWithString:@"some words that need more than one line" attributes:nil]];
     NSSize all = [text sizeThatFits:NSMakeSize(0, 0)], some = [text sizeThatFits:NSMakeSize(100, 1000)];
     say(@"fits %d %d", all.width > 150 && all.height < 25, some.width <= 100 && some.height > 40);
+    // a label with a picture among its words
+    NSTextAttachment *key = [NSTextAttachment new];
+    key.image = [NSImage imageWithSize:NSMakeSize(30, 30) flipped:NO drawingHandler:^BOOL(NSRect r) {
+        [[NSColor colorWithCalibratedRed:0 green:0 blue:1 alpha:1] set];
+        NSRectFill(r);
+        return YES;
+    }];
+    NSMutableAttributedString *keys = [[NSMutableAttributedString alloc] initWithString:@"" attributes:nil];
+    [keys appendAttributedString:[NSAttributedString attributedStringWithAttachment:key]];
+    [keys appendAttributedString:[[NSAttributedString alloc] initWithString:@" key" attributes:nil]];
+    NSTextField *pressed = [NSTextField labelWithAttributedString:keys];
+    say(@"wide %d", pressed.intrinsicContentSize.width > 45 && pressed.intrinsicContentSize.width < 80);
+    pressed.frame = NSMakeRect(130, 20, 110, 40);
+    [root addSubview:pressed];
     // a table that shows what is selected in a way of its own
     NSTableView *table = [[NSTableView alloc] initWithFrame:NSMakeRect(250, 200, 100, 40)];
     [table addTableColumn:column(@"one", 90)];
@@ -2371,6 +2392,97 @@ static NSWindow *passing(NSString *title) {
     [self performSelector:@selector(look) withObject:nil afterDelay:7];
 }
 - (void)look { say(@"known %d kept %d listed %d", self.known != nil, self.kept != nil, self.listed != nil); }
+@end
+
+// panels as launchers have them: a list's controller says how large it would like to be, in views that are only pinned to each
+// other; on a material with round corners of a picture's; with keys that a cell of the program's own draws in a label
+@interface NSVisualEffectView : NSView
+@property NSInteger material, blendingMode, state;
+@property (strong) NSImage *maskImage;
+@end
+@interface NSTextAttachmentCell : NSCell
+- (instancetype)initTextCell:(NSString *)text;
+@end
+@interface NSTextAttachment (Cells)
+@property (strong) id attachmentCell;
+@end
+@interface NSViewController (Children)
+@property NSSize preferredContentSize;
+- (void)addChildViewController:(NSViewController *)c;
+- (void)preferredContentSizeDidChangeForViewController:(NSViewController *)c;
+@end
+@interface Red : NSView @end
+@implementation Red
+- (void)drawRect:(NSRect)r { [[NSColor colorWithCalibratedRed:1 green:0 blue:0 alpha:1] set]; NSRectFill(self.bounds); }
+@end
+
+@interface KeyCell : NSTextAttachmentCell @end
+@implementation KeyCell
+- (NSRect)cellFrameForTextContainer:(NSTextContainer *)c proposedLineFragment:(NSRect)line glyphPosition:(NSPoint)p characterIndex:(NSUInteger)i {
+    return NSMakeRect(0, -4, [[self stringValue] length] * 20, 20);
+}
+- (void)drawWithFrame:(NSRect)r inView:(NSView *)v characterIndex:(NSUInteger)i {
+    [[NSColor colorWithCalibratedRed:0 green:0 blue:1 alpha:1] set];
+    NSRectFill(r);
+}
+@end
+
+@interface Holder : NSViewController @end
+@implementation Holder
+- (void)preferredContentSizeDidChangeForViewController:(NSViewController *)c {
+    say(@"would like %d x %d", (int)c.preferredContentSize.width, (int)c.preferredContentSize.height);
+}
+@end
+
+static void pin(NSView *v, NSView *to, double by) {
+    v.translatesAutoresizingMaskIntoConstraints = NO;
+    [v.leadingAnchor constraintEqualToAnchor:to.leadingAnchor constant:by].active = YES;
+    [v.trailingAnchor constraintEqualToAnchor:to.trailingAnchor constant:-by].active = YES;
+    [v.topAnchor constraintEqualToAnchor:to.topAnchor constant:by].active = YES;
+    [v.bottomAnchor constraintEqualToAnchor:to.bottomAnchor constant:-by].active = YES;
+}
+
+@interface Launcher : NSObject <NSApplicationDelegate> @end
+@implementation Launcher { NSViewController *list; NSVisualEffectView *back; }
+- (void)start {
+    NSView *red = [[Red alloc] initWithFrame:NSMakeRect(0, 0, 400, 300)];
+    [root addSubview:red];
+    back = [[NSVisualEffectView alloc] initWithFrame:NSMakeRect(0, 0, 10, 10)];
+    back.material = 5;
+    back.maskImage = [NSImage imageWithSize:NSMakeSize(41, 41) flipped:NO drawingHandler:^BOOL(NSRect r) {
+        [[NSColor blackColor] set];
+        [[NSBezierPath bezierPathWithRoundedRect:r xRadius:20 yRadius:20] fill];
+        return YES;
+    }];
+    NSEdgeInsets caps = {20, 20, 20, 20};
+    back.maskImage.capInsets = caps;
+    [root addSubview:back];
+    back.translatesAutoresizingMaskIntoConstraints = NO;
+    [back.trailingAnchor constraintEqualToAnchor:root.trailingAnchor constant:-10].active = YES;
+    [back.bottomAnchor constraintEqualToAnchor:root.bottomAnchor constant:-10].active = YES;
+    Holder *holder = [Holder new];
+    holder.view = back;
+    list = [NSViewController new];
+    list.view = [[NSView alloc] initWithFrame:NSMakeRect(0, 0, 10, 10)];
+    [holder addChildViewController:list];
+    [back addSubview:list.view];
+    pin(list.view, back, 5);
+    list.preferredContentSize = NSMakeSize(190, 90);
+    NSTextAttachment *a = [NSTextAttachment new];
+    a.attachmentCell = [[KeyCell alloc] initTextCell:@"ab"];
+    NSTextField *keys = [NSTextField labelWithAttributedString:[NSAttributedString attributedStringWithAttachment:a]];
+    say(@"key %d wide", (int)keys.intrinsicContentSize.width);
+    keys.frame = NSMakeRect(20, 240, 60, 40);
+    [root addSubview:keys];
+    [self performSelector:@selector(look) withObject:nil afterDelay:0.3];
+}
+- (void)look {
+    say(@"panel %d x %d", (int)back.frame.size.width, (int)back.frame.size.height);
+    list.preferredContentSize = NSMakeSize(290, 190);
+    list.preferredContentSize = NSMakeSize(290, 190);
+    [self performSelector:@selector(again) withObject:nil afterDelay:0.3];
+}
+- (void)again { say(@"panel %d x %d at %d", (int)back.frame.size.width, (int)back.frame.size.height, (int)back.frame.origin.x); }
 @end
 
 int main(int argc, const char **argv) {

@@ -237,12 +237,18 @@ def _attachment_set_cell(R, obj, sel):
         R.send(R.x(2), "setAttachment:", obj)
 
 
-def attachment_size(R: Runtime, obj: int) -> Tuple[float, float, float]:
+_FRAME = "cellFrameForTextContainer:proposedLineFragment:glyphPosition:characterIndex:"
+
+
+def attachment_size(R: Runtime, obj: int, line: float = 16.0) -> Tuple[float, float, float]:
     """(width, height, how far its bottom is above the baseline)."""
     bounds = R.state.get(("attachment-bounds", obj))
     if bounds and bounds[2] and bounds[3]:
         return bounds[2], bounds[3], bounds[1]
     cell = bag_value(R, obj, "attachmentCell")
+    if cell and R.lookup(R.class_of(cell), _FRAME)[0] == "guest":        # (for a line that is this high)
+        got = R.send(cell, _FRAME, 0, 0, fargs=(0.0, 0.0, FAR, line, 0.0, 0.0), full=True)[2]
+        return got[2], got[3], got[1]
     if cell and R.lookup(R.class_of(cell), "cellSize")[0] == "guest" or cell and not _attachment_image(R, obj):
         _x, _y, d = R.send(cell, "cellSize", full=True)
         drop = R.send(cell, "cellBaselineOffset", full=True)[2][1]
@@ -292,7 +298,7 @@ def _acell_attachment(R, obj, sel):
     R.ret(bag_value(R, obj, "attachment"))
 
 
-@method("NSTextAttachmentCell", "cellFrameForTextContainer:proposedLineFragment:glyphPosition:characterIndex:")
+@method("NSTextAttachmentCell", _FRAME)
 def _acell_frame(R, obj, sel):
     w, h = R.send(obj, "cellSize", full=True)[2][:2]
     x, y = R.send(obj, "cellBaselineOffset", full=True)[2][:2]

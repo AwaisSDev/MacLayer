@@ -476,8 +476,10 @@ def draw_control(b, R, v, p) -> None:
     elif v.kind == "label":
         if v.background:
             p.fill_rect(rect, v.background)
-        from ..appkit_labels import text_mode
+        from ..appkit_labels import draw_styled, text_mode
 
+        if draw_styled(R, p, v, rect, color):
+            return
         wraps, mode, most = text_mode(R, v)
         many = "\n" in v.text or wraps and h > 1.8 * line_height(v.font)
         text_in(b, p, (2.0, 0.0, max(0.0, w - 4), h), v.text, v.font, color, v.alignment if v.alignment in (1, 2) else 0,
