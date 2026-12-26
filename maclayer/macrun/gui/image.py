@@ -461,10 +461,12 @@ class ImageBackend(Backend):
         from ..autolayout import layout_window
 
         R = self.R
+        from ..appkit_windows import framed
+
         layout_window(R, w)
         bar = int(w.bar)
         width, height = int(w.frame[2]), int(w.frame[3]) + bar
-        top = TITLE_BAR if w.style & 1 else 0             # (a borderless window has none)
+        top = TITLE_BAR if framed(R, w) else 0            # (a borderless window has none)
         # an RGB canvas: Pillow blends translucent shapes only into RGB images (on RGBA it overwrites)
         img = Image.new("RGB", (width, height + top), BG[:3])
         d = ImageDraw.Draw(img, "RGBA")

@@ -1076,7 +1076,8 @@ def test_gui_habits_of_large_programs(tmp_path):
     that asks its cell's size; a picture with cap insets; a picture in a layer of a view whose y goes down."""
     shot = tmp_path / "habits.png"
     assert gui_test("habits", "wait:1500", shot) == ["styled 2 times", "moved 1", "texts 0", "texts 1", "fields 1",
-                                                      "hint: type here type here", "plain 1", "big 1", "org.example.work every 0.2 s: 3 times"]
+                                                      "hint: type here type here", "plain 1", "big 1", "fits 1 1", "selected 0",
+                                                      "org.example.work every 0.2 s: 3 times"]
     from PIL import Image
 
     img = Image.open(shot).convert("RGB")
@@ -1085,6 +1086,13 @@ def test_gui_habits_of_large_programs(tmp_path):
                        (20, 110, "red"), (20, 130, "blue")):
         r, _g, b = img.getpixel((left + x, top + y))
         assert (r > 200 and b < 60) if want == "red" else (b > 200 and r < 60), (x, y, want, (r, b))
+    r, g, b = img.getpixel((270, img.height - 230))        # the selected row, without a highlight
+    assert min(r, g, b) > 200
+
+
+def test_gui_main_thread_waits():
+    """The handlers of a task and of its output, and a timer of another queue: they come on other threads, while the main one waits."""
+    assert gui_test("waiting", "wait:100") == ["late 0 got 6 status 0 on the main thread 0", "timer late 0"]
 
 
 @pytest.mark.skipif(not HAVE_PIL, reason="needs Pillow")

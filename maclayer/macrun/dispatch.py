@@ -29,6 +29,7 @@ host_class("OS_dispatch_queue_main", "OS_dispatch_queue")
 FOREVER = 0xFFFFFFFFFFFFFFFF
 WORKER = "_maclayer_dispatch_worker"
 TIMER = "_maclayer_dispatch_timer"
+HANDED = "_maclayer_handed_block"
 CONCURRENT_WORKERS = 4
 
 class Item(NamedTuple):
@@ -521,6 +522,62 @@ def later(R: Runtime, seconds: float, fn) -> None:
         R.m.sched.wake_all()                         # (it may be earlier than what the thread waits for)
 
 
+def anywhere(R: Runtime, seconds: float, fn) -> None:
+    """Like later, for what the main thread has nothing to do with: its time also comes while that thread waits for something, and
+    perhaps for just this."""
+    from .appkit import app_state
+
+    backend = app_state(R).backend
+    if backend is None:
+        return later(R, seconds, fn)
+    st = _state(R)
+    st["timer_count"] = st.get("timer_count", 0) + 1
+    waiting = R.m.sched.anywhere
+    entry = [time.time() + max(0.0, seconds), st["timer_count"], fn]
+    heapq.heappush(waiting, entry)
+
+    def run():
+        what, entry[2] = entry[2], None
+        while waiting and waiting[0][2] is None:
+            heapq.heappop(waiting)
+        if what is not None:                             # (else the scheduler was faster)
+            what()
+    backend.after(seconds, aside(run))
+
+
+def hand_over(R: Runtime, qobj: int, block: int, *args: int, done=None) -> None:
+    """Have a queue call a program's block with these arguments (objects, or 0). The frameworks call many handlers on queues of their
+    own; one called on the main thread instead could never wait there for another."""
+    from .objc import block_release
+
+    st = _state(R)
+    st["hand_count"] = number = st.get("hand_count", 0) + 1
+    block = R.send(block, "copy") or block
+    for a in args:
+        if a:
+            R.send(a, "retain")
+    st.setdefault("handed", {})[number] = (block, args)
+
+    def over():
+        for a in args:
+            if a:
+                R.send(a, "release")
+        if done is not None:
+            done()
+        block_release(R, block)
+    enqueue(R, qobj, Item(R.m.stub_for(HANDED), number, done=over))
+
+
+@libc(HANDED.lstrip("_"))
+def _handed(L):
+    block, args = _state(_R(L))["handed"].pop(L.arg(0))
+    m = L.m
+    m.set_x(0, block)
+    for i, a in enumerate(args, 1):
+        m.set_x(i, a)
+    m.redirect_pc = m.u64(block + 16)                    # (it returns to the worker)
+
+
 @libc(TIMER.lstrip("_"))
 def _timer_thread(L):
     R = _R(L)
@@ -535,7 +592,7 @@ def _timer_thread(L):
 
 def _enqueue_later(R: Runtime, seconds: float, qobj: int, item: Item) -> None:
     if seconds > 0:
-        later(R, seconds, lambda: enqueue(R, qobj, item))
+        (later if qobj == main_queue(R) else anywhere)(R, seconds, lambda: enqueue(R, qobj, item))
     else:
         enqueue(R, qobj, item)
 
@@ -758,8 +815,9 @@ def _arm(R: Runtime, obj: int, s: Source) -> None:
         ctx = s.handler.ctx if s.handler.is_block else _source_context(R, obj)
         enqueue(R, s.queue, Item(s.handler.fn, ctx))
         if s.interval > 0:
-            later(R, s.interval, fire)
-    later(R, s.start, fire)
+            wait(R, s.interval, fire)
+    wait = later if s.queue == main_queue(R) else anywhere
+    wait(R, s.start, fire)
 
 
 def _source_context(R: Runtime, obj: int) -> int:

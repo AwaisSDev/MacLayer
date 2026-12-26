@@ -2130,6 +2130,9 @@ static int texts;
 extern BOOL class_addMethod(Class, SEL, void *, const char *);
 extern void *class_replaceMethod(Class, SEL, void *, const char *), *method_getImplementation(void *);
 static int fields;
+@interface NSControl (Fits)
+- (NSSize)sizeThatFits:(NSSize)s;
+@end
 @interface NSBackgroundActivityScheduler : NSObject
 - (instancetype)initWithIdentifier:(NSString *)i;
 - (void)scheduleWithBlock:(void (^)(void (^)(NSInteger)))b;
@@ -2167,8 +2170,13 @@ static int fields;
 @implementation BigButton
 - (NSSize)intrinsicContentSize { NSSize s = [(NSCell *)self.cell cellSize]; s.width += 20; return s; }
 @end
+@interface NSTableView (Highlight)
+@property NSInteger selectionHighlightStyle;
+@end
 @interface Habits : NSObject <NSApplicationDelegate> @end
 @implementation Habits
+- (NSInteger)numberOfRowsInTableView:(NSTableView *)t { return 1; }
+- (NSView *)tableView:(NSTableView *)t viewForTableColumn:(NSTableColumn *)c row:(NSInteger)row { return [NSView new]; }
 - (void)start {
     method_exchangeImplementations(class_getInstanceMethod([NSView class], @selector(viewDidMoveToWindow)),
                                    class_getInstanceMethod([NSView class], @selector(watched_viewDidMoveToWindow)));
@@ -2232,6 +2240,19 @@ static int fields;
     [turned.layer addSublayer:part];
     [root addSubview:turned];
     say(@"big %d", b.intrinsicContentSize.width > 10 && b.intrinsicContentSize.width < 200);
+    NSTextField *text = [NSTextField labelWithAttributedString:[[NSAttributedString alloc]
+                         initWithString:@"some words that need more than one line" attributes:nil]];
+    NSSize all = [text sizeThatFits:NSMakeSize(0, 0)], some = [text sizeThatFits:NSMakeSize(100, 1000)];
+    say(@"fits %d %d", all.width > 150 && all.height < 25, some.width <= 100 && some.height > 40);
+    // a table that shows what is selected in a way of its own
+    NSTableView *table = [[NSTableView alloc] initWithFrame:NSMakeRect(250, 200, 100, 40)];
+    [table addTableColumn:column(@"one", 90)];
+    table.selectionHighlightStyle = -1;
+    table.dataSource = (id)self;
+    table.delegate = (id)self;
+    [root addSubview:table];
+    [table selectRowIndexes:[NSIndexSet indexSetWithIndex:0] byExtendingSelection:NO];
+    say(@"selected %ld", table.selectedRow);
     // work that comes back until it is called off
     static int rounds;
     NSBackgroundActivityScheduler *work = [[objc_getClass("NSBackgroundActivityScheduler") alloc] initWithIdentifier:@"org.example.work"];
@@ -2244,6 +2265,57 @@ static int fields;
             [work invalidate];
         }
     }];
+}
+@end
+
+// ---------------------------------------------------------------- the main thread waits for what other threads are told
+@interface NSFileHandle : NSObject
+@property (copy) void (^readabilityHandler)(NSFileHandle *);
+- (NSData *)availableData;
+@end
+@interface NSPipe : NSObject
++ (NSPipe *)pipe;
+@property (readonly) NSFileHandle *fileHandleForReading;
+@end
+@interface NSTask (Ends)
+@property (strong) id standardOutput;
+@property (copy) void (^terminationHandler)(NSTask *);
+@property (readonly) int terminationStatus;
+@end
+@interface NSThread : NSObject
++ (BOOL)isMainThread;
+@end
+extern id dispatch_group_create(void), dispatch_get_global_queue(long, unsigned long), dispatch_semaphore_create(long);
+extern void dispatch_group_enter(id), dispatch_group_leave(id), dispatch_after(unsigned long long, id, void (^)(void));
+extern long dispatch_group_wait(id, unsigned long long), dispatch_semaphore_wait(id, unsigned long long), dispatch_semaphore_signal(id);
+extern unsigned long long dispatch_time(unsigned long long, long long);
+@interface Waiting : NSObject @end
+@implementation Waiting
+- (void)start { [self performSelector:@selector(go) withObject:nil afterDelay:0.05]; }     // (from the run loop)
+- (void)go {
+    id group = dispatch_group_create();
+    NSTask *task = [NSTask new];
+    NSPipe *pipe = [NSPipe pipe];
+    task.launchPath = @"/bin/echo";
+    task.arguments = @[@"hello"];
+    task.standardOutput = pipe;
+    __block unsigned long got = 0;
+    __block int mains = 0;
+    dispatch_group_enter(group);
+    pipe.fileHandleForReading.readabilityHandler = ^(NSFileHandle *h) {
+        NSData *d = [h availableData];
+        mains += [NSThread isMainThread];
+        got += d.length;
+        if (!d.length) { h.readabilityHandler = nil; dispatch_group_leave(group); }
+    };
+    dispatch_group_enter(group);
+    task.terminationHandler = ^(NSTask *t) { mains += [NSThread isMainThread]; dispatch_group_leave(group); };
+    [task launch];
+    long late = dispatch_group_wait(group, dispatch_time(0, 20000000000LL));
+    say(@"late %d got %lu status %d on the main thread %d", late != 0, got, task.terminationStatus, mains);
+    id sem = dispatch_semaphore_create(0);
+    dispatch_after(dispatch_time(0, 50000000LL), dispatch_get_global_queue(0, 0), ^{ dispatch_semaphore_signal(sem); });
+    say(@"timer late %d", dispatch_semaphore_wait(sem, dispatch_time(0, 20000000000LL)) != 0);
 }
 @end
 

@@ -139,6 +139,8 @@ _sig(user32.UpdateWindow, W.BOOL, W.HWND)
 _sig(user32.DestroyWindow, W.BOOL, W.HWND)
 _sig(user32.EnableWindow, W.BOOL, W.HWND, W.BOOL)
 _sig(user32.SetForegroundWindow, W.BOOL, W.HWND)
+_sig(user32.GetWindowLongW, ctypes.c_long, W.HWND, ctypes.c_int)
+_sig(user32.SetWindowLongW, ctypes.c_long, W.HWND, ctypes.c_int, ctypes.c_long)
 _sig(user32.SetWindowPos, W.BOOL, W.HWND, ctypes.c_void_p, ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_int, W.UINT)
 _sig(user32.GetSystemMetrics, ctypes.c_int, ctypes.c_int)
 _sig(user32.LoadCursorW, W.HANDLE, W.HINSTANCE, W.LPVOID)
@@ -578,7 +580,9 @@ class Win32Backend(Backend):
 
     # ---------------------------------------------------------------- windows
     def _style(self, w) -> int:
-        if not w.style & 1:                          # borderless
+        from ..appkit_windows import framed
+
+        if not framed(self.R, w):                    # borderless
             return WS_POPUP | WS_CLIPCHILDREN
         s = WS_OVERLAPPED | WS_CAPTION | WS_CLIPCHILDREN
         if w.style & 2:
@@ -599,7 +603,7 @@ class Win32Backend(Backend):
 
         high = first().frame[3]
         top = int(high - (y + ch)) + rc.top
-        if w.style & 1:                                  # its title bar stays within reach
+        if self._style(w) & WS_CAPTION == WS_CAPTION:    # its title bar stays within reach
             _fx, fy, _fw, fh = of_rect((x, y, cw, ch)).free
             top = max(int(high - fy - fh), top)
         return int(x) + rc.left, top, ow, oh
@@ -846,9 +850,18 @@ class Win32Backend(Backend):
     def show_window(self, w) -> None:
         if w.native is None:
             self._create(w)
+        self._put_above(w)
         user32.ShowWindow(w.native, 5)   # SW_SHOW
         user32.UpdateWindow(w.native)
         user32.SetForegroundWindow(w.native)
+
+    def _put_above(self, w) -> None:
+        """A window with a level stays above those of other programs, one that lost it does not."""
+        from ..appkit_windows import level
+
+        want, has = level(self.R, w) > 0, bool(user32.GetWindowLongW(w.native, -20) & 8)            # WS_EX_TOPMOST
+        if want != has:
+            user32.SetWindowPos(w.native, -1 if want else -2, 0, 0, 0, 0, 0x13)
 
     def hide_window(self, w) -> None:
         if w.native is not None:
@@ -864,6 +877,13 @@ class Win32Backend(Backend):
         if w.native is None:
             return
         user32.SetWindowTextW(w.native, w.title)
+        kinds = WS_POPUP | WS_CAPTION | WS_SYSMENU | WS_MINIMIZEBOX | WS_THICKFRAME | WS_MAXIMIZEBOX
+        now = user32.GetWindowLongW(w.native, -16) & 0xFFFFFFFF
+        want = now & ~kinds | self._style(w) & kinds
+        if want != now:                                  # another style mask: another frame
+            user32.SetWindowLongW(w.native, -16, want - (1 << 32) if want >> 31 else want)
+            user32.SetWindowPos(w.native, None, 0, 0, 0, 0, 0x37)              # (SWP_FRAMECHANGED and nothing else)
+        self._put_above(w)
         x, y, ow, oh = self._outer(w, bool(self.menu_items))
         user32.MoveWindow(w.native, x, y, ow, oh, True)
 

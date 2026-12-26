@@ -1881,7 +1881,7 @@ def _draw_row(R, v, p) -> None:
     at = R.state.get(("table-row", v.obj))
     rect = (0.0, 0.0, v.frame[2], v.frame[3])
     R.send(v.obj, "drawBackgroundInRect:", fargs=rect)
-    if bag_value(R, v.obj, "selected") & 0xFF:
+    if bag_value(R, at[0] if at else 0, "selectionHighlightStyle") != NONE and R.send(v.obj, "isSelected") & 0xFF:
         R.send(v.obj, "drawSelectionInRect:", fargs=rect)
     if not at:
         return

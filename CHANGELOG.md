@@ -1,5 +1,18 @@
 # Changes
 
+## 1.1 (in progress)
+
+- Raycast 1.50, the official and unmodified app, opens: the launcher, its search with fuzzy matching, its commands.
+- Handlers of programs that were started (`terminationHandler`, `readabilityHandler`) and timers of other queues run on threads of their
+  own, as on a Mac. The main thread may wait for them.
+- Text transforms in ICU's language (`Any-Latin; Latin-ASCII; Lower`), with Cyrillic, Greek, Kana, Hangul, Hebrew and Arabic letters.
+- Windows without a title bar (transparent, without a title and buttons) have none; a window's level puts it above other programs.
+- Rows, cells and tables that draw their own selection and border are asked first.
+- `NSURLCache` keeps what programs put there, `NSBackgroundActivityScheduler` keeps to its interval, numbers round as
+  `NSDecimalNumberHandler` says.
+- What IOKit says about the computer itself, databases that use a write-ahead log, pictures with cap insets, pictures in layers of
+  flipped views.
+
 ## 1.0 (December 2026)
 
 The first version that is meant for others to use. In short: many Mac apps open and work on Windows without their source code. They are

@@ -1020,6 +1020,22 @@ def _control_size_to_fit(R, obj, sel):
     R.send(obj, "setFrameSize:", fargs=(w if w >= 0 else v.frame[2], h if h >= 0 else v.frame[3]))
 
 
+@method("NSControl", "sizeThatFits:")
+def _control_size_that_fits(R, obj, sel):
+    """The size it wants when it may be no larger than this; 0 or a very large one allows any."""
+    from .appkit_labels import label_size, text_mode
+    from .autolayout import intrinsic_size
+
+    v, most, high = view(R, obj), R.d(0), R.d(1)
+    w, h = intrinsic_size(R, v, ask_program=False)
+    w, h = most if w < 0 else w, high if h < 0 else h
+    if 0 < most < w:
+        if v.kind == "label" and text_mode(R, v)[0]:
+            w, h = label_size(R, v, most)
+        w = min(w, most)
+    R.ret_d(w, h)
+
+
 # ======================================================================= NSPopUpButton (see appkit_popup.py)
 
 def _popup_items(R: Runtime, v: ViewState) -> List[int]:

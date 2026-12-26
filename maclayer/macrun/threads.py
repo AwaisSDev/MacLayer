@@ -13,6 +13,7 @@ makes every blocked thread retry.
 
 from __future__ import annotations
 
+import heapq
 import struct
 import sys
 import time
@@ -76,6 +77,7 @@ class Scheduler:
         self.nothing_runnable = False
         self.in_run_others = 0
         self.tick_pending = False
+        self.anywhere: List[list] = []            # a heap of [when, number, what to do or None]: see dispatch.anywhere
         self.wake_up: Optional[tuple] = None      # (when, its timer): for the first of the threads that sleep
         self.slice_deadline: Optional[float] = None
         self.slice_over: Optional[int] = None
@@ -283,6 +285,15 @@ class Scheduler:
     # time slices (schedule_tick), and a thread that must wait inside a callback stays parked in its Python
     # frame while the others run, then retries its call (the same retry-on-wake as everywhere else).
 
+    def do_due(self) -> Optional[float]:
+        """Do what is due and needs no particular thread. Returns when the next of it is."""
+        while self.anywhere and (self.anywhere[0][2] is None or self.anywhere[0][0] <= time.time()):
+            what = heapq.heappop(self.anywhere)
+            fn, what[2] = what[2], None
+            if fn is not None:
+                fn()
+        return self.anywhere[0][0] if self.anywhere else None
+
     def _others(self, me: GuestThread) -> List[GuestThread]:
         return [t for t in self.threads if t is not me and not t.done and t not in self.parked]
 
@@ -310,6 +321,7 @@ class Scheduler:
                     break
                 if max_slices is not None and slices >= max_slices and (not at_least or time.time() >= enough):
                     break
+                due = self.do_due() if until is not None else None       # (the run loop below cannot go on now)
                 now = time.time()
                 for t in self.threads:
                     if t.blocked and t.deadline is not None and t.deadline <= now:
@@ -319,6 +331,8 @@ class Scheduler:
                     if until is None:
                         break
                     waits = [t.deadline for t in self._others(me) + [me] if t.blocked and t.deadline is not None]
+                    if due is not None:
+                        waits.append(due)
                     if not waits:
                         if until():                      # (its own time came since this was asked, a moment ago)
                             break

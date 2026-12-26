@@ -45,6 +45,11 @@ def frame_style(R: Runtime, v) -> Tuple[bool, bool]:
         bezel = any(bag.get(k, (0, 0.0))[0] & 0xFF for k in ("bezeled", "bordered"))
     if "drawsBackground" in bag:
         back = bool(bag["drawsBackground"][0] & 0xFF)
+    cell = R.state.get(("cell", v.obj))                     # a cell of the program's own may always say no
+    if cell:
+        own = R.lookup(R.class_of(cell), "isBezeled")
+        if own and own[0] == "guest":
+            bezel = bool(R.send(cell, "isBezeled") & 0xFF)
     return bezel, back
 
 

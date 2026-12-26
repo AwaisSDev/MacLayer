@@ -413,6 +413,60 @@ def _win_set_style(R, obj, sel):
             gui(R).update_window(w)
 
 
+# What a program says about a window and asks for again; the level and the title bar also show (what is not listed here does nothing).
+_KEPT = {"titlebarAppearsTransparent": 0, "titleVisibility": 0, "movableByWindowBackground": 0, "movable": 1, "opaque": 1,
+         "hasShadow": 1, "level": 0, "collectionBehavior": 0, "hidesOnDeactivate": 0, "animationBehavior": 0, "tabbingMode": 0,
+         "ignoresMouseEvents": 0, "acceptsMouseMovedEvents": 0, "restorable": 1, "excludedFromWindowsMenu": 0, "canHide": 1,
+         "documentEdited": 0, "floatingPanel": 0, "becomesKeyOnlyIfNeeded": 0, "worksWhenModal": 0, "sharingType": 1,
+         "releasedWhenClosed": 1, "titlebarSeparatorStyle": 0, "toolbarStyle": 0}
+_PLAIN = {"titlebarAppearsTransparent", "titleVisibility", "hasShadow", "level", "collectionBehavior", "hidesOnDeactivate", "animationBehavior",
+          "tabbingMode", "ignoresMouseEvents", "acceptsMouseMovedEvents", "canHide", "becomesKeyOnlyIfNeeded", "worksWhenModal",
+          "sharingType", "titlebarSeparatorStyle", "toolbarStyle"}
+_NUMBERS = {"titleVisibility", "level", "collectionBehavior", "animationBehavior", "tabbingMode", "sharingType", "titlebarSeparatorStyle",
+            "toolbarStyle"}
+
+
+def _keep(name: str, default: int) -> None:
+    big = name[0].upper() + name[1:]
+
+    def put(R, obj, sel):
+        value = R.x(2) if name in _NUMBERS else R.x(2) & 0xFF
+        bag = R.state.setdefault(("props", obj), {})
+        if bag.get(name, (default,))[0] == value:
+            return
+        bag[name] = (value, 0.0)
+        if name == "floatingPanel":
+            R.send(obj, "setLevel:", 3 if value else 0)                   # NSFloatingWindowLevel
+        w = window(R, obj)
+        if name in ("level", "titlebarAppearsTransparent", "titleVisibility") and w.native is not None:
+            gui(R).update_window(w)
+
+    def get(R, obj, sel):
+        # (a panel is gone while another program is in front, and is not in the menu of windows)
+        usual = 1 if name in ("hidesOnDeactivate", "excludedFromWindowsMenu") and R.is_kind(obj, "NSPanel") else default
+        R.ret(bag_value(R, obj, name, usual))
+    method("NSWindow", f"set{big}:")(put)
+    method("NSWindow", name if name in _PLAIN else "is" + big)(get)
+
+
+for _name, _default in _KEPT.items():
+    _keep(_name, _default)
+
+
+def framed(R: Runtime, w) -> bool:
+    """Whether a window has a frame with a title bar. Neither one without a title does, nor one whose content takes the place of a title
+    bar that is transparent, says nothing and has no buttons: launchers and small panels look like that."""
+    if not w.style & 1:
+        return False
+    return not (w.style & 0x8000 and not w.style & 6 and bag_value(R, w.obj, "titlebarAppearsTransparent")
+                and bag_value(R, w.obj, "titleVisibility"))
+
+
+def level(R: Runtime, w) -> int:
+    """Above 0: above the windows of all other programs."""
+    return _signed(bag_value(R, w.obj, "level"))
+
+
 @_new("NSWindow", "frameRectForContentRect:", "contentRectForFrameRect:")
 def _win_rects(R, obj, sel):
     R.ret_d(*(R.d(i) for i in range(4)))          # the model keeps windows by their content
@@ -576,10 +630,9 @@ def _win_cls_zero(R, cls, sel):
     R.ret(0)
 
 
-@method("NSWindow", "worksWhenModal", "hasDynamicDepthLimit", "canHide", "isFloatingPanel",
-        "becomesKeyOnlyIfNeeded", "preservesContentDuringLiveResize", "isFlushWindowDisabled")
+@method("NSWindow", "hasDynamicDepthLimit", "preservesContentDuringLiveResize", "isFlushWindowDisabled")
 def _win_flags(R, obj, sel):
-    R.ret(bag_value(R, obj, sel[2].lower() + sel[3:] if sel.startswith("is") else sel, 1 if sel == "canHide" else 0))
+    R.ret(bag_value(R, obj, sel[2].lower() + sel[3:] if sel.startswith("is") else sel, 0))
 
 
 @_new("NSWindow", "endEditingFor:", "flushWindow", "flushWindowIfNeeded", "enableFlushWindow", "disableFlushWindow",

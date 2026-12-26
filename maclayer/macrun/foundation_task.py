@@ -79,6 +79,7 @@ class Handle:
         self.fd = fd
         self.readable = self.writeable = 0           # handler blocks
         self.watching = False
+        self.queue = 0                               # what the handlers run on
 
 
 def _libc(R: Runtime):
@@ -289,8 +290,12 @@ def _fh_set_handler(R, obj, sel):
 
 
 def _watch(R: Runtime, obj: int, st: Handle) -> None:
-    """Call the handlers whenever there is something to read (or room to write), until they are gone."""
-    from .dispatch import later
+    """Call the handlers whenever there is something to read (or room to write), until they are gone: on a queue of this handle's own,
+    as macOS does, so that a program may wait for them on any thread."""
+    from .dispatch import anywhere, hand_over, new_queue
+
+    if not st.queue:
+        st.queue = new_queue(R, "com.apple.NSFileHandle.fd_monitoring", False)
 
     def look():
         f = _file(R, obj)
@@ -298,12 +303,13 @@ def _watch(R: Runtime, obj: int, st: Handle) -> None:
             st.watching = False
             return
         r = _reader(f) if st.readable else None
-        if st.readable and (r is None or r.data or r.eof):
-            call_block(R, st.readable, obj)
-        if st.writeable:
-            call_block(R, st.writeable, obj)
-        later(R, POLL, look)
-    later(R, 0.0, look)
+        ready = [b for b in (st.readable if st.readable and (r is None or r.data or r.eof) else 0, st.writeable) if b]
+        if not ready:
+            return anywhere(R, POLL, look)
+        for b in ready[:-1]:
+            hand_over(R, st.queue, b, obj)
+        hand_over(R, st.queue, ready[-1], obj, done=lambda: anywhere(R, POLL, look))
+    anywhere(R, 0.0, look)
 
 
 @_new("NSFileHandle", "readabilityHandler", "writeabilityHandler")
@@ -508,25 +514,27 @@ def _launch(R: Runtime, obj: int) -> str:
 
 
 def _follow(R: Runtime, obj: int, st: Task) -> None:
-    from .dispatch import later
+    from .dispatch import anywhere
 
     def look():
         if st.told:
             return
         if st.proc.poll() is None:
-            return later(R, POLL, look)
+            return anywhere(R, POLL, look)
         _ended(R, obj, st)
-    later(R, POLL, look)
+    anywhere(R, POLL, look)
 
 
 def _ended(R: Runtime, obj: int, st: Task) -> None:
     if st.told:
         return
+    from .dispatch import _get_global, hand_over, later
+
     st.told = True
     if st.handler:
-        call_block(R, st.handler, obj)
+        hand_over(R, _get_global(R), st.handler, obj)
     else:
-        _post(R, "NSTaskDidTerminateNotification", obj)
+        later(R, 0.0, lambda: _post(R, "NSTaskDidTerminateNotification", obj))
 
 
 @_new("NSTask", "launch")
