@@ -8,6 +8,7 @@ import pytest
 
 sys.path.insert(0, str(Path(__file__).parent))
 sys.path.insert(0, str(Path(__file__).parent.parent))
+os.environ.setdefault("MACLAYER_WINDOWS_APPS", "0")        # (what this computer has in its Start menu is not in /Applications)
 
 
 def pytest_addoption(parser):

@@ -141,14 +141,13 @@ def _declared(R: Runtime, extension: str) -> Optional[ImageState]:
     return None
 
 
-def _programs_own(host: str) -> Optional[ImageState]:
-    import plistlib
+def _programs_own(host: str):
+    from . import applications, windows_programs
 
-    try:
-        with open(os.path.join(host, "Contents", "Info.plist"), "rb") as f:
-            name = plistlib.load(f).get("CFBundleIconFile") or "AppIcon"
-    except (OSError, ValueError, plistlib.InvalidFileException):
-        return None
+    info = applications.information(host)
+    if windows_programs.KEY in info:
+        return windows_programs.picture(str(info[windows_programs.KEY]), SIDE)
+    name = info.get("CFBundleIconFile") or "AppIcon"
     for file in (name, f"{name}.icns"):
         st = _from_file(None, os.path.join(host, "Contents", "Resources", str(file)), "")
         if st is not None:

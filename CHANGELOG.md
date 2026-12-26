@@ -32,6 +32,8 @@
   comes to the front leaves the keyboard to the window that has it.
   A window that is told to become the key window does not count as it before, and is seen only then: Raycast moves to the middle of the
   screen there.
+- The programs of Windows' Start menu are in `/Applications` for the programs that run here: launchers find them, show their icons and start
+  them (`MACLAYER_WINDOWS_APPS=0`: they are not).
 - Programs know which program of Windows is in front (`frontmostApplication`: its name, file and icon), also under a panel that leaves it
   active. Keys a program presses while another one is in front go there, Command as Ctrl: "Paste to Notepad" of Raycast's clipboard history
   pastes into Notepad. A launcher that hides gives the keyboard back.

@@ -16,7 +16,7 @@ import struct
 import sys
 from typing import List, Optional, Tuple
 
-from . import appkit, applications
+from . import appkit, applications, windows_programs
 from .appkit import ViewState, app_state, gui, rect_args, view
 from .fonts import font as _font_state, font_size as _font_size, is_monospaced
 from .foundation import new_array, new_string, py_str
@@ -1758,8 +1758,8 @@ def _ra_info(R, obj, sel):
 
     other = R.state.get(("other-program", obj))
     if other is not None:                                  # (programs remember others by this)
-        stem = "".join(c for c in os.path.splitext(re.split(r"[\\/]", other.path)[-1])[0].lower() if c.isalnum() or c == "-")
-        return R.ret(new_string(R, other.name if sel == "localizedName" else "windows." + (stem or "program")))
+        stem = os.path.splitext(re.split(r"[\\/]", other.path)[-1])[0]
+        return R.ret(new_string(R, other.name if sel == "localizedName" else windows_programs.identifier(stem)))
     info = info_plist(R)
     v = info.get("CFBundleIdentifier") if sel == "bundleIdentifier" else (
         info.get("CFBundleDisplayName") or info.get("CFBundleName") or info.get("CFBundleExecutable"))

@@ -1,5 +1,5 @@
 """/Applications: the Mac apps that MacLayer has unpacked are there for the programs it runs, each as <Name>.app, beside those that
-programs put there themselves (into a folder of MacLayer's own). Launch Services finds them by identifier, and opening one starts it."""
+programs put there themselves (into a folder of MacLayer's own) and the programs of Windows (windows_programs.py). Launch Services finds them by identifier, and opening one starts it."""
 
 from __future__ import annotations
 
@@ -9,6 +9,8 @@ import subprocess
 import sys
 import time
 from typing import Dict, List, Optional
+
+from . import windows_programs
 
 FOLDER = "/Applications"
 LOOKED = 5.0                                               # seconds after which the folders are looked through again
@@ -77,7 +79,7 @@ def host_path(path: str) -> Optional[str]:
     if not name and not os.path.isdir(own):
         os.makedirs(own, exist_ok=True)
     if name and not os.path.lexists(own):
-        app = unpacked().get(name)
+        app = unpacked().get(name) or windows_programs.stand_ins().get(name)
         if app:
             _show(FOLDER + "/" + name, app)
             own = app
@@ -96,7 +98,7 @@ def names(m) -> List[str]:
     """What is in /Applications: the running program itself too."""
     here = [n for n in os.listdir(host_path(FOLDER) or FOLDER)]
     own = [p[len(FOLDER) + 1:] for p in m.path_map if p.startswith(FOLDER + "/") and "/" not in p[len(FOLDER) + 1:]]
-    return sorted({*here, *own, *unpacked()})
+    return sorted({*here, *own, *unpacked(), *windows_programs.stand_ins()})
 
 
 def listdir(m, host: str) -> List[str]:
@@ -162,6 +164,9 @@ def app_of(m, path: str) -> Optional[str]:
 
 def launch(host: str, arguments: List[str] = (), environment: Optional[Dict[str, str]] = None) -> bool:
     """Start an app, as a program of its own."""
+    starts = information(host).get(windows_programs.KEY)
+    if starts:
+        return windows_programs.start(str(starts))
     if os.environ.get("MACLAYER_GUI") == "image" or os.environ.get("MACLAYER_NO_OPEN"):
         sys.stderr.write(f"[appkit] launch {os.path.basename(host)}\n")
         return True
