@@ -17,6 +17,7 @@ from .libsystem import libc
 from .objc import Runtime, classmethod_, host_class, method
 
 host_class("NSDecimalNumber", "NSNumber")
+host_class("NSDecimalNumberHandler", "NSObject")
 
 SIZE = 20
 _MAX_MANTISSA = (1 << 128) - 1
@@ -302,6 +303,48 @@ def _dn_objctype(R, obj, sel):
     R.ret(cells["d"])
 
 
+@method("NSDecimalNumberHandler", "initWithRoundingMode:scale:raiseOnExactness:raiseOnOverflow:raiseOnUnderflow:raiseOnDivideByZero:")
+def _handler_init(R, obj, sel):
+    scale = R.x(3) & 0xFFFF
+    R.state[obj] = (R.x(2), scale - 0x10000 if scale & 0x8000 else scale)
+    R.ret(obj)
+
+
+@classmethod_("NSDecimalNumberHandler", "decimalNumberHandlerWithRoundingMode:scale:raiseOnExactness:raiseOnOverflow:raiseOnUnderflow:"
+              "raiseOnDivideByZero:")
+def _handler_with(R, cls, sel):
+    obj = R.alloc(R.by_addr[cls])
+    _handler_init(R, obj, sel)
+
+
+@classmethod_("NSDecimalNumberHandler", "defaultDecimalNumberHandler")
+def _handler_default(R, cls, sel):
+    obj = R.alloc(R.by_addr[cls])
+    R.state[obj] = (0, 0x7FFF)
+    R.ret(obj)
+
+
+@method("NSDecimalNumberHandler", "roundingMode", "scale")
+def _handler_value(R, obj, sel):
+    R.ret(R.state.get(obj, (0, 0x7FFF))[sel == "scale"] & 0xFFFF)
+
+
+def behaved(R, value: Decimal, behavior: int) -> Decimal:
+    """A result rounded as a program's NSDecimalNumberBehaviors says; a scale of 0x7FFF leaves its digits."""
+    if not behavior or value.is_nan():
+        return value
+    mode, scale = R.send(behavior, "roundingMode"), R.send(behavior, "scale") & 0xFFFF
+    if scale == 0x7FFF:
+        return _context(mode).plus(value)
+    ctx = decimal.Context(prec=200, rounding=_context(mode).rounding)
+    return value.quantize(Decimal(1).scaleb(-(scale - 0x10000 if scale & 0x8000 else scale)), context=ctx)
+
+
+@method("NSDecimalNumber", "decimalNumberByRoundingAccordingToBehavior:")
+def _dn_round(R, obj, sel):
+    R.ret(new_decimal_number(R, behaved(R, number_value(R, obj), R.x(2))))
+
+
 def _arith(op):
     def fn(R, obj, sel):
         a, b = number_value(R, obj), number_value(R, R.x(2))
@@ -309,7 +352,7 @@ def _arith(op):
         if a.is_nan() or b.is_nan() or (op == "div" and b == 0):
             return R.ret(new_decimal_number(R, NAN))
         value = {"add": ctx.add, "sub": ctx.subtract, "mul": ctx.multiply, "div": ctx.divide}[op](a, b)
-        R.ret(new_decimal_number(R, _context().plus(value)))
+        R.ret(new_decimal_number(R, _context().plus(behaved(R, value, R.x(3) if sel.endswith("withBehavior:") else 0))))
     return fn
 
 

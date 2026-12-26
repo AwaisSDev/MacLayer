@@ -49,6 +49,58 @@ def _none_at(L, index: int) -> None:
     L.ret(KERN_SUCCESS)
 
 
+PLATFORM = 0x1503                         # the one entry of the registry: the computer itself
+
+
+def _computer(R) -> dict:
+    """What the entry of the computer says of it. Its numbers are made up: a program has no need of the real ones."""
+    import platform
+    import uuid
+
+    from .posix import _sysctl_value
+
+    own = uuid.uuid5(uuid.NAMESPACE_DNS, f"maclayer {platform.node()}")
+    model = _sysctl_value("hw.model", R.m.ARCH)[0]
+    return {"model": model, "manufacturer": b"Apple Inc.\0", "board-id": model, "compatible": model,
+            "IOPlatformUUID": str(own).upper(), "IOPlatformSerialNumber": "ML" + own.hex[:10].upper(),
+            "IOClass": "IOPlatformExpertDevice", "IOObjectClass": "IOPlatformExpertDevice"}
+
+
+def _is_computer(L, matching: int) -> bool:
+    from .foundation import to_python
+
+    asked = to_python(L.m.objc, matching) if matching else None
+    return isinstance(asked, dict) and "IOPlatformExpertDevice" in (asked.get("IOProviderClass"), asked.get("IONameMatch"))
+
+
+@libc("IOServiceGetMatchingService")
+def _matching_service(L):
+    L.ret(PLATFORM if _is_computer(L, L.arg(1)) else 0)
+
+
+@libc("IORegistryEntryFromPath")
+def _entry_from_path(L):
+    L.ret(PLATFORM if L.s(1) in (b"IOService:/", b"IOService:/IOResources", b"IODeviceTree:/") else 0)
+
+
+@libc("IORegistryEntryCreateCFProperty", "IORegistryEntrySearchCFProperty")
+def _entry_property(L):
+    from .foundation import py_str
+
+    R, key = L.m.objc, L.arg(2 if L.stub_kind.endswith("SearchCFProperty") else 1)
+    value = _computer(R).get(py_str(R, key)) if key and L.arg(0) & 0xFFFFFFFF == PLATFORM else None
+    L.ret(from_python(R, value) if value is not None else 0)
+
+
+@libc("IORegistryEntryCreateCFProperties")
+def _entry_properties(L):
+    R = L.m.objc
+    if L.arg(0) & 0xFFFFFFFF != PLATFORM or not L.arg(1):
+        return L.ret(NOT_FOUND)
+    R.m.put_u64(L.arg(1), from_python(R, _computer(R)))
+    L.ret(KERN_SUCCESS)
+
+
 @libc("IOServiceGetMatchingServices")
 def _matching_services(L):
     _none_at(L, 2)
@@ -59,8 +111,7 @@ def _matching_notification(L):
     _none_at(L, 5)
 
 
-@libc("IOServiceGetMatchingService", "IOIteratorNext", "IORegistryEntryFromPath", "IORegistryGetRootEntry",
-      "IORegistryEntryCreateCFProperty", "IORegistryEntrySearchCFProperty", "IOIteratorIsValid")
+@libc("IOIteratorNext", "IORegistryGetRootEntry", "IOIteratorIsValid")
 def _no_service(L):
     L.ret(0)
 
@@ -72,7 +123,7 @@ def _ok(L):
 
 
 @libc("IORegistryEntryGetParentEntry", "IORegistryEntryGetChildIterator", "IORegistryEntrySetCFProperty",
-      "IOServiceAddInterestNotification", "IOServiceOpen", "IORegistryEntryCreateCFProperties",
+      "IOServiceAddInterestNotification", "IOServiceOpen",
       "IOObjectGetClass", "IORegistryEntryGetName")
 def _not_found(L):
     L.ret(NOT_FOUND)

@@ -13,6 +13,12 @@ extern int getloadavg(double *, int), usleep(u32);
 extern long time(long *);
 extern unsigned long vm_page_size;
 
+extern u32 IOServiceGetMatchingService(u32, const void *);
+extern const void *IOServiceMatching(const char *), *IORegistryEntryCreateCFProperty(u32, const void *, const void *, u32);
+extern const unsigned char *CFDataGetBytePtr(const void *);
+extern const void *CFStringCreateWithCString(const void *, const char *, u32);
+#define CFSTR(s) CFStringCreateWithCString(0, s, 0x08000100)
+
 static u64 sum(const u32 *v, int n) { u64 s = 0; while (n--) s += *v++; return s; }
 
 int main(void) {
@@ -57,6 +63,14 @@ int main(void) {
     printf("swap %d %lu %d\n", r, size, swap.total == swap.avail + swap.used);
     double avg[3] = {-1, -1, -1};
     printf("average %d %d\n", getloadavg(avg, 3), avg[0] >= 0 && avg[2] >= 0);
+    /* the entry of the computer in IOKit's registry */
+    u32 computer = IOServiceGetMatchingService(0, IOServiceMatching("IOPlatformExpertDevice"));
+    const void *model = IORegistryEntryCreateCFProperty(computer, CFSTR("model"), 0, 0);
+    char known[64] = "";
+    size = sizeof known;
+    sysctlbyname("hw.model", known, &size, 0, 0);
+    printf("computer %d model %d other %d\n", computer != 0, model && !strcmp((char *)CFDataGetBytePtr(model), known),
+           IORegistryEntryCreateCFProperty(computer, CFSTR("nothing"), 0, 0) != 0);
     printf("unknown %d\n", host_info(host, 77, &basic, &n));
     return 0;
 }

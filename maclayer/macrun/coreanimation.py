@@ -1119,7 +1119,7 @@ def begin_view(R: Runtime, v, p) -> Optional[Layer]:
         c.gs.alpha = now_["opacity"]
         draw_back(R, c, st, now_, False)
         if R.state.get(("hosted-layer", v.obj)):           # nothing else will be drawn over it
-            draw_sublayers(R, c, st, now_, v.flipped)
+            draw_sublayers(R, c, st, now_, False)
     return st
 
 
@@ -1146,7 +1146,7 @@ def end_view(R: Runtime, v, st: Layer, p) -> None:
         now_ = shown_in_view(R, v, st)
         c.gs.alpha = now_["opacity"]
         if not R.state.get(("hosted-layer", v.obj)):
-            draw_sublayers(R, c, st, now_, v.flipped)
+            draw_sublayers(R, c, st, now_, False)
         draw_border(c, now_)
 
 

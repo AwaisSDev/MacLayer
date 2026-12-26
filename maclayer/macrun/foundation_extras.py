@@ -280,11 +280,14 @@ def _bundle_resource_path(R, obj, sel):
     R.ret(new_string(R, _guest(p)) if p else 0)
 
 
-@method("NSBundle", "URLForResource:withExtension:", "URLForResource:withExtension:subdirectory:")
+@method("NSBundle", "URLForResource:withExtension:", "URLForResource:withExtension:subdirectory:",
+        "URLForResource:withExtension:subdirectory:localization:")
 def _bundle_resource_url(R, obj, sel):
     name = py_str(R, R.x(2)) if R.x(2) else ""
     ext = (py_str(R, R.x(3)) if R.x(3) else "").removeprefix(".")
-    sub = py_str(R, R.x(4)) if sel.endswith("subdirectory:") and R.x(4) else ""
+    sub = py_str(R, R.x(4)) if "subdirectory:" in sel and R.x(4) else ""
+    if sel.endswith("localization:") and R.x(5):
+        sub = os.path.join(py_str(R, R.x(5)) + ".lproj", sub)
     p = find_resource(R, obj, name, ext, sub)
     R.ret(new_url(R, file_url(_guest(p), os.path.isdir(p))) if p else 0)
 

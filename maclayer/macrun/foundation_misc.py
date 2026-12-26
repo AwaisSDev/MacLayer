@@ -5,6 +5,7 @@ NSTextCheckingResult, NSScanner, NSUndoManager and NSProcessInfo's extras."""
 
 from __future__ import annotations
 
+import decimal
 import base64
 import datetime as dt
 import json
@@ -519,6 +520,7 @@ class NumberFormat:
         self.negative_prefix = "-"
         self.negative_suffix = ""
         self.multiplier: Optional[float] = None
+        self.locale = 0
         self.nil_symbol = ""
         self.zero_symbol: Optional[str] = None
         self.rounding = 6                    # NSNumberFormatterRoundHalfEven
@@ -688,7 +690,17 @@ def _nf_set_number(R, obj, sel):
     setattr(f, {"setMultiplier:": "multiplier", "setMinimum:": "minimum", "setMaximum:": "maximum"}[sel], v)
 
 
-@_new("NSNumberFormatter", "setLocale:", "setFormatterBehavior:", "setGeneratesDecimalNumbers:",
+@_new("NSNumberFormatter", "setLocale:")
+def _nf_set_locale(R, obj, sel):
+    _nf(R, obj).locale = R.send(R.x(2), "retain") if R.x(2) else 0
+
+
+@_new("NSNumberFormatter", "locale")
+def _nf_locale(R, obj, sel):
+    R.ret(_nf(R, obj).locale or R.send(R.host("NSLocale").addr, "currentLocale"))
+
+
+@_new("NSNumberFormatter", "setFormatterBehavior:", "setGeneratesDecimalNumbers:",
       "setPositiveFormat:", "setNegativeFormat:", "setFormatWidth:", "setPaddingCharacter:", "setPaddingPosition:",
       "setUsesSignificantDigits:", "setMinimumSignificantDigits:", "setMaximumSignificantDigits:",
       "setRoundingIncrement:", "setAlwaysShowsDecimalSeparator:", "setPartialStringValidationEnabled:")
@@ -1300,6 +1312,10 @@ def apple_json(value, pretty: bool, sort: bool, escape_slashes: bool) -> str:
             return repr(v)
         if isinstance(v, int):
             return str(v)
+        if isinstance(v, decimal.Decimal):                    # (an NSDecimalNumber, with the digits it has)
+            from .foundation_decimal import describe
+
+            return describe(v)
         s = json.dumps(v, ensure_ascii=False)
         return s.replace("/", "\\/") if escape_slashes else s
 

@@ -46,7 +46,9 @@ def main_menu_nib():
     b = NibBuilder()
     owner = b.add("NSCustomObject", NSClassName="NSObject")
     first_responder = b.add("NSCustomObject", NSClassName="FirstResponder")
-    app = b.add("NSCustomObject", NSClassName="NSApplication")
+    # (a program with a class of its own for it, which Interface Builder names and the program calls by another name)
+    app = b.add("NSCustomObject", NSClassName="NSApplication",
+                IBClassReference=b.add("IBClassReference", IBClassName="TallyApplication", IBModuleName="Elsewhere"))
     delegate = b.add("NSClassSwapper", NSClassName="AppDelegate", NSOriginalClassName="NSObject",
                      NSInitializeWithInit=True)
     quit_item = b.add("NSMenuItem", NSTitle="Quit Tally", NSKeyEquiv="q", NSKeyEquivModMask=1048576)

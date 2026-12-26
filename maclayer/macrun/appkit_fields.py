@@ -538,7 +538,8 @@ def _control_formatter(R, obj, sel):
 @_new("NSControl", "setAttributedStringValue:")
 def _control_set_attributed(R, obj, sel):
     value = R.x(2)
-    R.send(obj, "setStringValue:", R.send(value, "string") if value else new_string(R, ""))
+    # (the cell takes it, not the control's setStringValue:, which a program's label may answer with an attributed text)
+    R.send(obj, "setStringValue:", R.send(value, "string") if value else new_string(R, ""), cls=R.framework_class(obj))
     if value:
         R.state[("attributed-value", obj)] = R.send(value, "copy")
         appkit._changed(R, view(R, obj))

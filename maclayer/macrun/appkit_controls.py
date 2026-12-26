@@ -152,7 +152,7 @@ def _cell_size(R, obj, sel):
     if control:
         from .appkit import view
         from .autolayout import intrinsic_size
-        w, h = intrinsic_size(R, view(R, control))
+        w, h = intrinsic_size(R, view(R, control), ask_program=False)     # (a program's intrinsicContentSize asks this)
         if w >= 0 and h >= 0:
             return R.ret_d(w, h)
     R.ret_d(40.0, 17.0)

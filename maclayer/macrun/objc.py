@@ -1431,6 +1431,14 @@ class Runtime:
                 m.set_d(i, v)
         return result
 
+    def framework_class(self, obj: int) -> ObjCClass:
+        """The class of the frameworks an object's class is made from: with cls=framework_class(obj), send() reaches what
+        AppKit itself does, where AppKit would not go through the program's own version of a method."""
+        c = self.class_of(obj)
+        while c.guest and c.superclass is not None:
+            c = c.superclass
+        return c
+
     def is_kind(self, obj: int, cls_name: str) -> bool:
         if obj == 0:
             return False
@@ -1928,7 +1936,10 @@ def _method_record(R: Runtime, c: ObjCClass, sel: str) -> int:
         owner = owner.superclass                 # a Method belongs to the class that implements it
     if owner is None:
         return 0
-    c = owner
+    # (between two classes of the frameworks: many of macOS's have a version of their own where maclayer's inherit
+    # one, and what a program puts in the place of NSTextView's must not become every view's)
+    if owner.guest or c.guest:
+        c = owner
     key = (c.addr, sel)
     if key in records:
         return records[key]

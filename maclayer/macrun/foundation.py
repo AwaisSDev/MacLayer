@@ -199,6 +199,10 @@ def from_python(R: Runtime, value) -> int:
         return new_number(R, value, "d")
     if isinstance(value, str):
         return new_string(R, value)
+    if isinstance(value, bytes):
+        from .foundation_extras import new_data
+
+        return new_data(R, value)
     if isinstance(value, list):
         return new_array(R, [from_python(R, v) for v in value])
     if isinstance(value, dict):
@@ -1397,6 +1401,11 @@ def _process_arguments(R, obj, sel):
 @method("NSProcessInfo", "environment")
 def _process_environment(R, obj, sel):
     R.ret(from_python(R, dict(R.m.env)))
+
+
+@method("NSProcessInfo", "userName", "fullUserName")
+def _process_user(R, obj, sel):
+    R.ret(new_string(R, R.m.env.get("USER", "user")))
 
 
 @method("NSProcessInfo", "processIdentifier")

@@ -1084,6 +1084,15 @@ def _label(R, cls, sel):
     R.ret(v.obj)
 
 
+@classmethod_("NSTextField", "labelWithAttributedString:")
+def _styled_label(R, cls, sel):
+    text = R.x(2)
+    v = _make_control(R, cls, "label", py_str(R, R.send(text, "string")) if text else "")
+    v.text_mode = (True, 0)
+    R.send(v.obj, "setAttributedStringValue:", text)
+    R.ret(v.obj)
+
+
 @classmethod_("NSTextField", "textFieldWithString:")
 def _text_field(R, cls, sel):
     R.ret(_make_control(R, cls, "field", py_str(R, R.x(2))).obj)

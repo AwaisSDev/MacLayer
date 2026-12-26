@@ -2095,6 +2095,112 @@ extern long functionThatIsNotThere(void);
 @interface Tests : NSObject @end
 @implementation Tests @end
 
+// ---------------------------------------------------------------- what large programs do to AppKit's own classes
+extern void *class_getInstanceMethod(Class, SEL);
+extern void method_exchangeImplementations(void *, void *);
+static int moved;
+@interface NSView (Watched)
+- (void)watched_viewDidMoveToWindow;
+@end
+@implementation NSView (Watched)
+- (void)watched_viewDidMoveToWindow { moved++; [self watched_viewDidMoveToWindow]; }
+@end
+@interface NSControl (Styles)
+@property (copy) NSAttributedString *attributedStringValue;
+- (void)setLineBreakMode:(NSUInteger)m;
+@end
+@interface StyledLabel : NSTextField
+@property int styled;
+@end
+@implementation StyledLabel
+- (void)style {
+    self.styled++;
+    self.attributedStringValue = [[NSAttributedString alloc] initWithString:self.stringValue attributes:nil];
+}
+- (void)setStringValue:(NSString *)s { [super setStringValue:s]; [self style]; }
+- (void)setLineBreakMode:(NSUInteger)m { [super setLineBreakMode:m]; [self style]; }
+@end
+static int texts;
+@interface NSTextView (Watched)
+- (void)watched_viewWillMoveToWindow:(NSWindow *)w;
+@end
+@implementation NSTextView (Watched)
+- (void)watched_viewWillMoveToWindow:(NSWindow *)w { texts++; [self watched_viewWillMoveToWindow:w]; }
+@end
+@interface NSCell (Sizes)
+- (NSSize)cellSize;
+@end
+@interface NSColor (Blue)
++ (NSColor *)blueColor;
+@end
+@interface NSImageView : NSControl
+@property (strong) NSImage *image;
+@property NSUInteger imageScaling;
+@end
+@interface NSImage (Caps)
+@property NSEdgeInsets capInsets;
+@end
+@interface FromTheTop : NSView @end
+@implementation FromTheTop
+- (BOOL)isFlipped { return YES; }
+@end
+@interface BigButton : NSButton @end
+@implementation BigButton
+- (NSSize)intrinsicContentSize { NSSize s = [(NSCell *)self.cell cellSize]; s.width += 20; return s; }
+@end
+@interface Habits : NSObject <NSApplicationDelegate> @end
+@implementation Habits
+- (void)start {
+    method_exchangeImplementations(class_getInstanceMethod([NSView class], @selector(viewDidMoveToWindow)),
+                                   class_getInstanceMethod([NSView class], @selector(watched_viewDidMoveToWindow)));
+    StyledLabel *label = [[StyledLabel alloc] initWithFrame:NSMakeRect(20, 200, 200, 22)];
+    label.stringValue = @"styled";
+    [label setLineBreakMode:4];
+    say(@"%@ %d times", label.stringValue, label.styled);
+    [root addSubview:label];
+    say(@"moved %d", moved > 0);
+    // NSTextView's version of a method, which is not every view's
+    void *one = class_getInstanceMethod([NSTextView class], @selector(viewWillMoveToWindow:));
+    method_exchangeImplementations(one, class_getInstanceMethod([NSTextView class], @selector(watched_viewWillMoveToWindow:)));
+    [root addSubview:[[NSView alloc] initWithFrame:NSMakeRect(0, 0, 10, 10)]];
+    say(@"texts %d", texts);
+    [root addSubview:[[NSTextView alloc] initWithFrame:NSMakeRect(20, 20, 100, 100)]];
+    say(@"texts %d", texts);
+    // a button that is as large as its cell, and a little more
+    BigButton *b = [[BigButton alloc] initWithFrame:NSMakeRect(20, 150, 10, 10)];
+    b.title = @"Big";
+    [root addSubview:b];
+    // a small round picture whose middle grows
+    NSImage *round = [NSImage imageWithSize:NSMakeSize(21, 21) flipped:NO drawingHandler:^BOOL(NSRect r) {
+        [[NSColor redColor] set];
+        NSRectFill(r);
+        [[NSColor blueColor] set];
+        NSRectFill(NSMakeRect(10, 10, 1, 1));
+        return YES;
+    }];
+    round.capInsets = (NSEdgeInsets){10, 10, 10, 10};
+    NSImageView *wide = [[NSImageView alloc] initWithFrame:NSMakeRect(250, 100, 100, 60)];
+    wide.imageScaling = 1;
+    wide.image = round;
+    [root addSubview:wide];
+    // a picture in a layer of a view whose y goes down: upright all the same
+    FromTheTop *turned = [[FromTheTop alloc] initWithFrame:NSMakeRect(250, 20, 40, 40)];
+    turned.wantsLayer = YES;
+    CALayer *part = [CALayer layer];
+    part.frame = NSMakeRect(0, 0, 40, 40);
+    part.contents = [NSImage imageWithSize:NSMakeSize(40, 40) flipped:NO drawingHandler:^BOOL(NSRect r) {
+        [[NSColor redColor] set];
+        NSRectFill(r);
+        [[NSColor blueColor] set];
+        NSRectFill(NSMakeRect(0, 0, 40, 20));
+        return YES;
+    }];
+    [turned.layer addSublayer:part];
+    [root addSubview:turned];
+    say(@"big %d", b.intrinsicContentSize.width > 10 && b.intrinsicContentSize.width < 200);
+}
+@end
+
 int main(int argc, const char **argv) {
     NSApplication *app = [NSApplication sharedApplication];
     char name[32] = {0};

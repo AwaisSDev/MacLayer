@@ -83,6 +83,16 @@ extern id DASessionCreate(id), DADiskCreateFromVolumePath(id, id, id), DADiskCop
 extern const char *DADiskGetBSDName(id);
 extern NSString *const kDADiskDescriptionVolumeKindKey, *const kDADiskDescriptionMediaSizeKey, *const kDADiskDescriptionVolumePathKey;
 
+extern id objc_getClass(const char *);
+@interface NSObject (Decimals)
++ (id)decimalNumberWithString:(NSString *)s;
++ (id)decimalNumberHandlerWithRoundingMode:(NSUInteger)m scale:(short)s raiseOnExactness:(BOOL)a raiseOnOverflow:(BOOL)b
+                          raiseOnUnderflow:(BOOL)c raiseOnDivideByZero:(BOOL)d;
+- (id)decimalNumberByRoundingAccordingToBehavior:(id)b;
+- (id)decimalNumberByMultiplyingBy:(id)n withBehavior:(id)b;
++ (id)dataWithJSONObject:(id)o options:(NSUInteger)f error:(NSError **)e;
+@end
+
 int main(void) { @autoreleasepool {
     Item *a = item(1), *b = [a copy];
     b->dot = 2;
@@ -154,4 +164,11 @@ int main(void) { @autoreleasepool {
     printf("disk: %s %s %d %d\n", DADiskGetBSDName(disk), [kind UTF8String], [[bytes description] length] > 6,
            [about objectForKey:kDADiskDescriptionVolumePathKey] != nil);
     printf("entities: %s\n", [CFXMLCreateStringByUnescapingEntities(nil, @"&lt;b&gt; &#65;&#x42; &amp;none;", nil) UTF8String]);
+    // numbers rounded as a program says, and with all their digits in JSON
+    id price = [objc_getClass("NSDecimalNumber") decimalNumberWithString:@"2.34567"];
+    id two = [objc_getClass("NSDecimalNumberHandler") decimalNumberHandlerWithRoundingMode:0 scale:2 raiseOnExactness:NO
+              raiseOnOverflow:NO raiseOnUnderflow:NO raiseOnDivideByZero:NO];
+    NSData *written = [objc_getClass("NSJSONSerialization") dataWithJSONObject:@[price] options:0 error:nil];
+    printf("rounded: %s %s %.9s\n", [[[price decimalNumberByRoundingAccordingToBehavior:two] description] UTF8String],
+           [[[price decimalNumberByMultiplyingBy:price withBehavior:two] description] UTF8String], (const char *)[written bytes]);
 } return 0; }

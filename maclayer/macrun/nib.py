@@ -297,7 +297,8 @@ class NibLoader:
             ib_name = self.text(self.a.objects[ref.index].get("IBClassName"))
             # IB's reference says "NSObject" for placeholders such as the Application object, whose real
             # class is in NSClassName (NSApplication): keep the more specific name
-            if ib_name and not (ib_name == "NSObject" and name):
+            # (an app's own class for it changes nothing: the object is always NSApp)
+            if ib_name and not (ib_name == "NSObject" and name) and name != "NSApplication":
                 name = ib_name
         root = self.a.obj(self.objdata.get("NSRoot"))
         if root is arch:

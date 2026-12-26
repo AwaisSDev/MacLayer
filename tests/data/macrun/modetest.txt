@@ -7,6 +7,8 @@ changed 1100000000.987654300 read 1000000000
 chmod 0
 nobody writes: 100400 mine
 still there: 4
+asked 0 kind 2 by 0
+folder written 0
 group reads: 100640 mine
 not changed by that: 1100000000
 usual: 100644 mine

@@ -124,6 +124,7 @@ class ImageState:
         self.template = False
         self.handler = 0                   # imageWithSize:flipped:drawingHandler: block
         self.flipped = False
+        self.caps = (0.0, 0.0, 0.0, 0.0)
         self.symbol = ""                   # drawn by symbols.py
         self.point_size = 13.0             # a symbol's
         self.pending = 0                   # the representation it shows (see appkit_bitmaps)
@@ -595,9 +596,30 @@ def _image_copy(R, obj, sel):
 
 
 @_new("NSImage", "recache", "setCacheMode:", "setAccessibilityDescription:", "setMatchesOnMultipleResolution:",
-      "setResizingMode:", "setCapInsets:", "setAlignmentRect:", "setBackgroundColor:")
+      "setResizingMode:", "setAlignmentRect:", "setBackgroundColor:")
 def _image_noop(R, obj, sel):
     pass
+
+
+@_new("NSImage", "setCapInsets:")
+def _image_set_caps(R, obj, sel):
+    _img(R, obj).caps = rect_args(R)                                    # top, left, bottom, right
+
+
+@_new("NSImage", "capInsets")
+def _image_caps(R, obj, sel):
+    R.ret_d(*_img(R, obj).caps)
+
+
+def _with_caps(st: "ImageState", px, wide: float, high: float):
+    """An image's pixels for a rectangle of this size: with cap insets the borders keep their size, and the middle grows."""
+    (w, h, data), (pw, ph), (top, left, bottom, right) = px, st.size, st.caps
+    if not any(st.caps) or pw <= 0 or ph <= 0 or (wide, high) == (pw, ph) or min(wide, high) <= 0:
+        return px
+    from .coreanimation import nine_parts
+
+    middle = (left / pw, bottom / ph, max(0.0, pw - left - right) / pw, max(0.0, ph - top - bottom) / ph)
+    return nine_parts(data, w, h, middle, max(1, round(wide * w / pw)), max(1, round(high * h / ph)))
 
 
 @_new("NSImage", "TIFFRepresentation", "TIFFRepresentationUsingCompression:factor:")
@@ -642,7 +664,7 @@ def draw_image(R: Runtime, obj: int, device_rect, painter, alpha: float = 1.0, t
     px = image_rgba(R, obj)
     if px is None:
         return
-    w, h, data = px
+    w, h, data = _with_caps(_img(R, obj), px, *device_rect[2:])
     if _img(R, obj).template:
         data = _tinted(data, tint or (0.0, 0.0, 0.0, 0.85))
     painter.image(device_rect, w, h, data, alpha)
@@ -673,7 +695,7 @@ def draw_in_context(R: Runtime, obj: int, rect, src=(0.0, 0.0, 0.0, 0.0), alpha:
     if px is None or not alpha:
         return
     st = _img(R, obj)
-    w, h, data = _part(px, st.size, src)
+    w, h, data = _part(px, st.size, src) if any(src[2:]) else _with_caps(st, px, *rect[2:])
     if st.template:
         data = _tinted(data, (0.0, 0.0, 0.0, 1.0))
     from .gui import mixing

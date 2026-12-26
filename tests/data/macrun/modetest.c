@@ -27,6 +27,7 @@ enum { O_RDONLY, O_WRONLY, O_RDWR, O_CREAT = 0x200, O_EXCL = 0x800 };
 #define NEW(name)
 #endif
 extern int stat(const char *, struct stat *) NEW("stat"), fstat(int, struct stat *) NEW("fstat");
+extern int fcntl(int, int, ...), fsync(int);
 extern int open(const char *, int, ...), close(int), chdir(const char *);
 extern long write(int, const void *, unsigned long);
 extern unsigned getuid(void);
@@ -60,6 +61,16 @@ int main(int argc, char **argv) {
     fd = open("private", O_RDWR);
     printf("still there: %d\n", (stat("private", &s), (int)s.st_size));
     if (fd >= 0) close(fd);
+    /* what a database asks: has another program these bytes? And a folder is written out as a file is. */
+    struct { long long start, length; int pid; short kind, from; } lock = {0, 1, 0, 3, 0};
+    fd = open("private", O_RDWR);
+    if (fd < 0) fd = open("private", 0);
+    printf("asked %d", fcntl(fd, 7, &lock));
+    printf(" kind %d by %d\n", lock.kind, lock.pid);
+    close(fd);
+    fd = open(".", 0);
+    printf("folder written %d\n", fsync(fd));
+    close(fd);
     chmod("private", 0640);
     show("group reads", "private");
     stat("private", &s);

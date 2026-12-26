@@ -496,10 +496,10 @@ def _lock_bytes(L):
     L.ret(0)
 
 
-@libc("fsync", "fdatasync", "fcntl_nocancel")
+@libc("fsync", "fdatasync")
 def _fsync(L):
     f = L.fds.get(L.iarg(0))
-    if f is not None:
+    if f is not None and f.fh is not None:                # (a folder has nothing to flush: databases do this to its folder)
         try:
             f.fh.flush()
         except (OSError, ValueError):
@@ -529,7 +529,7 @@ def _truncate(L):
         _oserr(L, e)
 
 
-@libc("fcntl")
+@libc("fcntl", "fcntl_nocancel")
 def _fcntl(L):
     cmd = L.iarg(1)
     if cmd == 0 or cmd == 67:  # F_DUPFD, F_DUPFD_CLOEXEC
@@ -570,6 +570,11 @@ def _fcntl(L):
         if f is None:
             return _fail(L, EBADF)
         L.m.write(_va(L, 0), guest_path(fd_path(L, L.iarg(0)) or "")[:1023] + b"\0")
+        return L.ret(0)
+    if cmd == 7:  # F_GETLK: does somebody else have these bytes? No: databases wait for ever for one who does
+        if L.iarg(0) not in L.fds:
+            return _fail(L, EBADF)
+        L.m.write(_va(L, 0) + 20, struct.pack("<h", 2))                # l_type = F_UNLCK
         return L.ret(0)
     L.ret(0)
 

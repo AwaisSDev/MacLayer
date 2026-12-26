@@ -669,7 +669,8 @@ def test_system_monitor():
     assert r.returncode == 0, r.stderr.decode()
     assert r.stdout.decode().splitlines() == [
         "load 0 4", "each 0 all there 1, 4 each", "they ran 1, given back 0", "time goes on 1", "basic 0 12 cpus 1 memory 1",
-        "vm 0 38 fits 1 free 1", "small room 0 2 1", "boot 0 16 1", "swap 0 32 1", "average 3 1", "unknown 4"]
+        "vm 0 38 fits 1 free 1", "small room 0 2 1", "boot 0 16 1", "swap 0 32 1", "average 3 1",
+        "computer 1 model 1 other 0", "unknown 4"]
 
 
 @needs_unicorn
@@ -1070,6 +1071,22 @@ def test_gui_layers(tmp_path):
 
 
 @pytest.mark.skipif(not HAVE_PIL, reason="needs Pillow")
+def test_gui_habits_of_large_programs(tmp_path):
+    """Methods exchanged with the framework's, in NSView and in NSTextView alone; a label that styles its own text; a button
+    that asks its cell's size; a picture with cap insets; a picture in a layer of a view whose y goes down."""
+    shot = tmp_path / "habits.png"
+    assert gui_test("habits", "wait:100", shot) == ["styled 2 times", "moved 1", "texts 0", "texts 1", "big 1"]
+    from PIL import Image
+
+    img = Image.open(shot).convert("RGB")
+    left, top = 250, img.height - 160                      # the picture of 100 x 60: red, and blue in all but 10 points
+    for x, y, want in ((5, 5, "red"), (5, 30, "red"), (50, 5, "red"), (13, 13, "blue"), (50, 30, "blue"), (86, 46, "blue"), (95, 55, "red"),
+                       (20, 110, "red"), (20, 130, "blue")):
+        r, _g, b = img.getpixel((left + x, top + y))
+        assert (r > 200 and b < 60) if want == "red" else (b > 200 and r < 60), (x, y, want, (r, b))
+
+
+@pytest.mark.skipif(not HAVE_PIL, reason="needs Pillow")
 def test_gui_alerts():
     """An alert with a view of the program's and a checkbox is a panel; one as a sheet; one of text alone is the host's dialog."""
     assert gui_test("alerts", "wait:800;keys:Second;click:Always do this;click:Rename;wait:300;answer:No;click:Cancel;wait:300") == [
@@ -1466,7 +1483,8 @@ def test_odds_and_ends(tmp_path):
         "terminfo: 0 1 colors 256 am 1 up ESCOA none 1 nothing 1", "unknown terminal: -1 0", "processes: 136 1 1 oddstest 1",
         "sysctl: 0 648 1 1 oddstest", "glob: 0 2 glob-b.txt glob-a1.txt 1", "no match: -3", "sorted: 9 7 5 3 1",
         "times: 7/12 -0.9167 21/1000 1 1", "invalid: 0 583", "pixels: 1 2 5", "block: 11 0 data", "clusters: 1+2 3+5",
-        "disk: disk3s1 apfs 1 1", "entities: <b> AB &none;"]
+        "disk: disk3s1 apfs 1 1", "entities: <b> AB &none;",
+        "rounded: 2.35 5.5 [2.34567]"]
 
 
 @needs_unicorn
