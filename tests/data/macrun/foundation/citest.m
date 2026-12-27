@@ -7,6 +7,8 @@ typedef struct { double a, b, c, d, tx, ty; } Transform;
 + (id)colorWithRed:(double)r green:(double)g blue:(double)b alpha:(double)a;
 + (id)imageWithColor:(id)c;
 + (id)filterWithName:(NSString *)n;
++ (id)gaussianBlurFilter;
++ (id)QRCodeGenerator;
 + (id)filterWithName:(NSString *)n keysAndValues:(id)k, ...;
 + (id)contextWithOptions:(id)o;
 + (id)layer;
@@ -97,4 +99,8 @@ int main(void) { @autoreleasepool {
     [layer setValue:[NSNumber numberWithDouble:7] forKeyPath:@"filters.soft.inputRadius"];
     printf("by its name in a layer: %g, %g, itself %d, another %d\n", before, [[blur valueForKey:@"inputRadius"] doubleValue],
            [layer valueForKeyPath:@"filters.soft"] == blur, [layer valueForKeyPath:@"filters.hard.inputRadius"] != nil);
+    id own = [CIFilter gaussianBlurFilter];
+    [own setValue:red forKey:kCIInputImageKey];
+    e = [(NSObject *)[own outputImage] extent];
+    printf("by a method of its own: %s %g, %s\n", [[own name] UTF8String], e.x, [[[CIFilter QRCodeGenerator] name] UTF8String]);
 } return 0; }

@@ -161,6 +161,17 @@ extern NSString *NSHomeDirectory(void);
 - (long)code;
 @end
 
+/* ---- a class written by hand, both halves of it still without a superclass */
+struct ro { unsigned flags, start, size, spare; void *strong; const char *name; void *methods, *protocols, *ivars, *weak, *properties; };
+struct cls { void *isa, *superclass, *cache, *vtable; struct ro *data; };
+extern void *objc_getClass_(const char *) __asm("_objc_getClass");
+extern void *_objc_empty_cache;
+extern const char *class_getName(Class), *object_getClassName(id);
+extern Class objc_readClassPair(Class, const void *);
+static struct ro late_ro = { 0, 16, 16, 0, 0, "Late" }, late_meta_ro = { 1, 40, 40, 0, 0, "Late" };
+static struct cls late_meta = { 0, 0, &_objc_empty_cache, 0, &late_meta_ro }, late = { &late_meta, 0, &_objc_empty_cache, 0, &late_ro };
+static Class unfinished(void) { return (__bridge Class)(void *)&late; }
+
 int main(void) { @autoreleasepool {
     Item *a = item(1), *b = [a copy];
     b->dot = 2;
@@ -322,4 +333,12 @@ int main(void) { @autoreleasepool {
     id asset = [objc_getClass("AVURLAsset") URLAssetWithURL:[objc_getClass("NSURL") URLWithString:@"https://example.com/a.mp4"] options:nil];
     id item = new_item(asset, 0);
     printf("item: %d %d\n", [(NSObject *)item isKindOfClass:objc_getClass("AVPlayerItem")], [item asset] == asset);
+    /* a class that was looked at before it had a superclass, as Swift makes those with a generic one */
+    printf("unfinished: %s", class_getName(unfinished()));
+    late_meta.isa = *(void **)*(void **)objc_getClass_("NSObject"), late_meta.superclass = *(void **)objc_getClass_("Item");
+    late.superclass = objc_getClass_("Item");
+    Class whole = objc_readClassPair(unfinished(), 0);
+    Item *one = [whole new];
+    one->dot = 5;
+    printf(", then %d %d %s\n", [one isKindOfClass:[Item class]], ((Item *)[one copy])->dot, object_getClassName(one));
 } return 0; }

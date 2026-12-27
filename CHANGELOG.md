@@ -70,6 +70,9 @@
   `(?i)` in the middle, look-behind over several lengths, `\R`, `\X`, `\h`, all ends of lines, and a range of a text that stands for itself.
 - A popover leaves the keyboard to the window below it if nothing in it wants it, so that one can go on typing beside suggestions.
 - A flow layout that is asked before its collection view has a width reckons again when there is one.
+- A window is there for the program only after its view controllers heard `viewWillAppear`: one that shows itself there no longer does so forever.
+- Swift classes with a generic superclass that were looked at before they were complete find the class methods they inherit.
+- Core Image: every filter by a class method of its own (`+gaussianBlurFilter`, `+QRCodeGenerator`).
 - SwiftUI: gradients in shapes with even-odd filling (edges, frames) fill no more than the shape. Views that clip do so at round corners too.
 - On Intel, ten methods of AVFoundation and others that have an `error:` in the end no longer end the program.
 - SwiftUI has `EllipticalGradient`.

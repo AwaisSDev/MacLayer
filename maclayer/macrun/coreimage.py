@@ -847,10 +847,27 @@ def _output(R: Runtime, obj: int) -> int:
     return new_picture(R, make(values))
 
 
+def _methods_of_filters() -> Dict[str, str]:
+    out = {}
+    for name in FILTERS:
+        said = {"CIMaskToAlpha": "maskToAlpha", "CIQRCodeGenerator": "QRCodeGenerator"}.get(name, name[2:3].lower() + name[3:])
+        out[said if said.endswith("Filter") else f"{said}Filter"] = out[said] = name
+    return out
+
+
+_BY_METHOD = _methods_of_filters()
+
+
 @message_fallback
 def property_of_filter(R: Runtime, obj: int, c, sel: str) -> bool:
     """[filter setRadius:3], filter.inputImage...: the methods of the protocols newer SDKs have for each filter."""
-    if c.is_meta or not R.is_kind(obj, "CIFilter"):
+    if c.is_meta:
+        # +[CIFilter gaussianBlurFilter], +QRCodeGenerator: a method for each filter
+        name = _BY_METHOD.get(sel) if c.name == "CIFilter" else None
+        if name:
+            R.ret(_make_filter(R, name))
+        return bool(name)
+    if not R.is_kind(obj, "CIFilter"):
         return False
     st = R.state.get(obj)
     known = FILTERS[st["name"]][0] if isinstance(st, dict) else {}

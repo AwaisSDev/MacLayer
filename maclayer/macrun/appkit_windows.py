@@ -95,7 +95,11 @@ def show(R: Runtime, win: int, key: bool, front: bool = True, seen: bool = True)
     from .autolayout import layout_window
 
     w = window(R, win)
+    from .appkit_tree import appeared, appearing, window_controllers
+
+    # (its controllers hear of it before it is there: "if it is visible, hide it" does nothing then)
     first = not w.visible
+    new = appearing(R, window_controllers(R, win)) if first else []
     w.visible, w.closed = True, False
     st = app_state(R)
     if win not in st.windows:
@@ -104,9 +108,6 @@ def show(R: Runtime, win: int, key: bool, front: bool = True, seen: bool = True)
         # in front, but the key window keeps the keyboard: just below it
         st.windows.remove(win)
         st.windows.insert(max(0, len(st.windows) - 1) if window(R, st.windows[-1]).visible else len(st.windows), win)
-    from .appkit_tree import appeared, appearing, window_controllers
-
-    new = appearing(R, window_controllers(R, win)) if first else []
     layout_window(R, w)
     if key:
         make_key(R, win)

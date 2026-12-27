@@ -1050,10 +1050,10 @@ def test_gui_views_popovers_animations():
     assert gui_test("tree", "wait:900;key:escape;wait:200") == [
         "will move into a view", "moved into a view", "will move to Tree", "moved to Tree",
         "will move to no window", "moved to no window", "will move into nothing", "moved into nothing",
-        "loaded", "-- showing", "will appear", "appeared", "will disappear", "disappeared",
+        "loaded", "-- showing", "will appear", "appeared", "visible already: 0", "will disappear", "disappeared",
         "-- popover", "will appear", "appeared", "popover shown", "keyboard in it: 0", "keyboard in the one with a field: 1",
         "popover at 220,226 120x60 shown 1",
-        "animated to 250, hidden 1", "popover asked", "will disappear", "disappeared", "popover closed"]
+        "told 1, seen 1, visible 1", "animated to 250, hidden 1", "popover asked", "will disappear", "disappeared", "popover closed"]
 
 
 @pytest.mark.skipif(not HAVE_PIL, reason="needs Pillow")
@@ -1739,7 +1739,8 @@ def test_odds_and_ends(tmp_path):
         "a lone dot: 9%     3 7 |0.2",
         "numbers: 360 -99,999,999,999,999,999,999.13 123,4567.89 -€1,234.50 $7.00 1.234,50_€ 012.34 kg 0.00123",
         "read: 1234.5 1 0 1 20000000000000000000.01",
-        "shapes: 1 2 3 4, 5 6, 2 8, 9 10, 11 14 {CGAffineTransform=dddddd} 4", "lasts: {CMTime=qiIq} 0 17 0, 0", "item: 1 1"]
+        "shapes: 1 2 3 4, 5 6, 2 8, 9 10, 11 14 {CGAffineTransform=dddddd} 4", "lasts: {CMTime=qiIq} 0 17 0, 0", "item: 1 1",
+        "unfinished: Late, then 1 5 Late"]
 
 
 @needs_unicorn

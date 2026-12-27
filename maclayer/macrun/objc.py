@@ -1011,6 +1011,9 @@ class Runtime:
         added = dict(c.methods)                              # by categories, which the class's own list lacks
         sup = self.m.u64(addr + 8)
         c.superclass = self._class_at(sup) if sup else None
+        if c.meta is not None and c.meta.guest and c.superclass is not None:
+            above = self.m.u64(c.meta.addr + 8)              # (a generic superclass is only there now, and its class methods with it)
+            c.meta.superclass = self._class_at(above) if above else c.superclass.meta
         self._read_ro(c, self.m.u64(addr + 32) & 0x00007FFFFFFFFFF8)
         c.methods.update(added)
         self.cache.clear()

@@ -1272,6 +1272,26 @@ static Member *person(NSString *first, NSString *last, BOOL member) {
 - (void)viewWillDisappear { say(@"will disappear"); }
 - (void)viewDidDisappear { say(@"disappeared"); }
 @end
+@interface NSWindow (Hasty)
+@property BOOL releasedWhenClosed;
+@property (strong) NSViewController *contentViewController;
+- (void)orderOut:(id)s;
+@end
+/* shows its window itself when it is told that it will appear: hidden first, if it is there already */
+@interface Hasty : NSViewController @end
+@implementation Hasty { int told, seen; }
+- (void)loadView { self.view = [[NSView alloc] initWithFrame:NSMakeRect(0, 0, 120, 60)]; }
+- (void)viewWillAppear {
+    NSWindow *w = self.view.window;
+    if (told++ < 5) {
+        say(@"visible already: %d", w.isVisible);
+        if (w.isVisible) [w orderOut:nil];
+        [w makeKeyAndOrderFront:nil];
+    }
+}
+- (void)viewDidAppear { seen++; }
+- (void)tell { say(@"told %d, seen %d, visible %d", told, seen, self.view.window.isVisible); }
+@end
 @interface Tree : NSObject <NSApplicationDelegate>
 @property (strong) Page *page;
 @property (strong) NSPopover *popover;
@@ -1297,6 +1317,13 @@ static Member *person(NSString *first, NSString *last, BOOL member) {
     say(@"-- showing");
 }
 - (void)applicationDidFinishLaunching:(id)n {
+    Hasty *hasty = [Hasty new];
+    NSWindow *other = [[NSWindow alloc] initWithContentRect:NSMakeRect(500, 300, 120, 60) styleMask:1 backing:2 defer:NO];
+    other.releasedWhenClosed = NO;
+    other.contentViewController = hasty;
+    [other makeKeyAndOrderFront:nil];
+    [hasty performSelector:@selector(tell) withObject:nil afterDelay:0.3];
+    [other performSelector:@selector(close) withObject:nil afterDelay:0.4];
     [self.page.view removeFromSuperview];
     say(@"-- popover");
     self.anchor = [[NSView alloc] initWithFrame:NSMakeRect(150, 100, 60, 20)];
