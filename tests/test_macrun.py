@@ -1051,7 +1051,8 @@ def test_gui_views_popovers_animations():
         "will move into a view", "moved into a view", "will move to Tree", "moved to Tree",
         "will move to no window", "moved to no window", "will move into nothing", "moved into nothing",
         "loaded", "-- showing", "will appear", "appeared", "will disappear", "disappeared",
-        "-- popover", "will appear", "appeared", "popover shown", "popover at 220,226 120x60 shown 1",
+        "-- popover", "will appear", "appeared", "popover shown", "keyboard in it: 0", "keyboard in the one with a field: 1",
+        "popover at 220,226 120x60 shown 1",
         "animated to 250, hidden 1", "popover asked", "will disappear", "disappeared", "popover closed"]
 
 
@@ -1415,7 +1416,7 @@ def test_gui_collection_view_reckoned(tmp_path):
     """Cells whose size a program reckons from the width of the view, which has none at first: it is as wide as there is room when the
     program is asked, and cells without a size are not made, all three thousand at one place. An item has its place already when the program gets it."""
     assert gui_test("reckoned", f"wait:200;click:Narrow;shot:{tmp_path / 'narrow.png'};click:Say;wait:50") == [
-        "without room: 0 asked for", "has its place: 1", "wide: the sixth 100,100 90x90, few asked for: 1",
+        "beside the first: 1", "without room: 0 asked for", "has its place: 1", "wide: the sixth 100,100 90x90, few asked for: 1",
         "has its place: 1", "narrow: the sixth 60,60 50x50, few asked for: 1"]
 
 

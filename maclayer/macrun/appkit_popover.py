@@ -127,8 +127,17 @@ def _show(R, obj, sel):
     place(R, obj)
     p.shown = True
     R.data_cells.setdefault("popovers", []).append(obj)
-    R.send(p.window, "makeKeyAndOrderFront:", 0)
+    # (the keyboard stays where it is, if nothing in it wants it: suggestions below a field in which one goes on typing)
+    R.send(p.window, "makeKeyAndOrderFront:" if _wants_keys(R, p) or not R.send(R.send(R.host("NSApplication").addr, "sharedApplication"), "keyWindow")
+           else "orderFront:", 0)
     _tell(R, obj, "DidShow")
+
+
+def _wants_keys(R: Runtime, p: Popover) -> bool:
+    def asks(v: int) -> bool:
+        return not view(R, v).hidden and (R.send(v, "acceptsFirstResponder") & 0xFF != 0 or any(asks(s) for s in list(view(R, v).subviews)))
+    content = R.send(p.controller, "view") if p.controller else 0
+    return bool(content) and (R.send(p.controller, "acceptsFirstResponder") & 0xFF != 0 or asks(content))
 
 
 def close(R: Runtime, obj: int, ask: bool = False) -> None:
@@ -165,6 +174,16 @@ def pressed(R: Runtime, win: int) -> None:
             R.data_cells["popovers"].index(obj) + 1:])
         if not inside and (p.behavior == TRANSIENT or p.behavior == SEMITRANSIENT and win == view(R, p.anchor[0]).window):
             close(R, obj, ask=True)
+
+
+def escaped(R: Runtime, win: int) -> bool:
+    """Escape, which nobody in a window took: a popover above it that leaves by itself does."""
+    for obj in reversed(R.data_cells.get("popovers", [])):
+        p = popover(R, obj)
+        if p.behavior in (TRANSIENT, SEMITRANSIENT) and view(R, p.anchor[0]).window == win:
+            close(R, obj, ask=True)
+            return True
+    return False
 
 
 @method("NSPopover", "contentViewController", "delegate", "behavior", "isShown", "animates", "isDetached", "appearance",
@@ -213,7 +232,7 @@ def _set_rect(R, obj, sel):
 
 @method("NSPopoverWindow", "canBecomeKeyWindow")
 def _window_key(R, obj, sel):
-    R.ret(1)
+    R.ret(int(_wants_keys(R, popover(R, R.state[("popover-of", obj)])) or not R.send(obj, "isVisible") & 0xFF))
 
 
 @method("NSPopoverWindow", "cancelOperation:")

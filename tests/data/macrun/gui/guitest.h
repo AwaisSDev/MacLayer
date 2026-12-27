@@ -655,6 +655,7 @@ extern NSString *const NSPasteboardTypeString, *const NSPasteboardTypeFileURL, *
 @property (copy) NSArray *rowTemplates;
 @end
 @interface NSPopover : NSObject
+- (void)close;
 @property (strong) NSViewController *contentViewController;
 @property (weak) id delegate;
 @property NSInteger behavior;

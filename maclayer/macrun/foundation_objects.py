@@ -1365,7 +1365,7 @@ def _dd_init(R, obj, sel):
 
     R.state[obj] = rx = Regex(r"(?!)", 0)
     if R.x(2) & 32:                                  # NSTextCheckingTypeLink (the only one found here)
-        rx.compiled = re.compile(_LINK)
+        rx.of = lambda text, link=re.compile(_LINK): link
     R.state[("detector-types", obj)] = R.x(2)
     R.ret(obj)
 

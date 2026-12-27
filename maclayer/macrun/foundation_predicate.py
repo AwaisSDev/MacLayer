@@ -340,7 +340,7 @@ def holds(R: Runtime, op: str, a: int, b: int, opts: int) -> bool:
     if not (is_text(a) and is_text(b)):
         return False
     if op == "MATCHES":
-        return Regex(py_str(R, b), 1 if opts & 1 else 0).compiled.fullmatch(py_str(R, a)) is not None
+        return Regex(py_str(R, b), 1 if opts & 1 else 0).of(py_str(R, a)).fullmatch(py_str(R, a)) is not None
     x, y = fold(a), fold(b)
     if op == "LIKE":                             # * and ? are wildcards; a backslash quotes them
         rx = re.sub(r"\\(.)|([*?])|(.)", lambda m: re.escape(m[1]) if m[1] else {"*": ".*", "?": "."}[m[2]] if m[2]

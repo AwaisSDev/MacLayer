@@ -680,7 +680,9 @@ def cancelled(R: Runtime, win: int, first: int) -> None:
     for command in ("cancelOperation:", "cancel:"):
         if R.send(first, "tryToPerform:with:", R.sel(command), 0) & 0xFF:
             return
-    if R.is_kind(win, "NSPanel"):
+    from .appkit_popover import escaped
+
+    if not escaped(R, win) and R.is_kind(win, "NSPanel"):
         R.send(win, "performClose:", 0)
 
 

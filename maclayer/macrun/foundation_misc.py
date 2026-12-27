@@ -1169,34 +1169,16 @@ def _py_index(offsets: List[int], u16: int) -> int:
     return min(i, len(offsets) - 1)
 
 
-def icu_to_python(pattern: str) -> str:
-    """ICU regex syntax that Python's re spells differently."""
-    p = re.sub(r"\(\?<([A-Za-z][A-Za-z0-9]*)>", r"(?P<\1>", pattern)        # named groups
-    p = re.sub(r"\\k<([A-Za-z][A-Za-z0-9]*)>", r"(?P=\1)", p)
-    p = p.replace("\\Q", "\x00Q").replace("\\E", "\x00E")
-    if "\x00Q" in p:                                                            # \Q...\E quoting
-        parts = re.split(r"\x00Q(.*?)(?:\x00E|$)", p, flags=re.S)
-        p = "".join(re.escape(x) if i % 2 else x for i, x in enumerate(parts))
-    p = p.replace("\\p{L}", "[^\\W\\d_]").replace("\\p{N}", "\\d").replace("\\h", "[ \\t]")
-    p = re.sub(r"\[:(alpha|digit|space|alnum|upper|lower|punct):\]",
-               lambda m: {"alpha": "a-zA-Z", "digit": "0-9", "space": "\\s", "alnum": "a-zA-Z0-9",
-                          "upper": "A-Z", "lower": "a-z", "punct": "!-/:-@\\[-`{-~"}[m.group(1)], p)
-    return p
-
-
 class Regex:
+    """What an NSRegularExpression has: its pattern, its options, and what to search with (see regexes.py)."""
+
     def __init__(self, pattern: str, options: int):
+        from .regexes import expression
+
         self.pattern, self.options = pattern, options
-        flags = 0
-        if options & 1:
-            flags |= re.IGNORECASE
-        if options & 2:
-            flags |= re.VERBOSE
-        if options & 8:
-            flags |= re.DOTALL
-        if options & 16:
-            flags |= re.MULTILINE
-        self.compiled = re.compile(re.escape(pattern) if options & 4 else icu_to_python(pattern), flags)
+        self.expression = expression(pattern, bool(options & 1), bool(options & 2), bool(options & 8), bool(options & 16), bool(options & 32),
+                                     bool(options & 4))
+        self.groups, self.of = self.expression.groups, self.expression.of
 
 
 def _rx(R: Runtime, obj: int) -> Optional[Regex]:
@@ -1245,19 +1227,24 @@ def _rx_options(R, obj, sel):
 
 @_new("NSRegularExpression", "numberOfCaptureGroups")
 def _rx_groups(R, obj, sel):
-    R.ret(_rx(R, obj).compiled.groups)
+    R.ret(_rx(R, obj).groups)
 
 
 def _matches(R: Runtime, rx: Regex, text: str, opts: int, loc: int, length: int):
-    """Matches within the UTF-16 range, as (match, offsets) pairs."""
+    """Matches within the UTF-16 range, as (match, offsets, where the text of the match begins). The range is all that a match sees, and ^ and $
+    stand at its ends, if the options do not say otherwise."""
     offsets = utf16_offsets(text)
     start, end = _py_index(offsets, loc), _py_index(offsets, loc + length)
-    pos = start
+    base = 0 if opts & 24 else start                    # NSMatchingWithTransparentBounds, NSMatchingWithoutAnchoringBounds
+    if base or end < len(text) and not opts & 24:
+        text, offsets = text[base:end], offsets[base:end + 1]
+        start, end = start - base, end - base
+    find, pos = rx.of(text), start
     while pos <= end:
-        m = rx.compiled.match(text, pos, end) if opts & 4 else rx.compiled.search(text, pos, end)  # Anchored
+        m = find.match(text, pos, end) if opts & 4 else find.search(text, pos, end)  # Anchored
         if m is None:
             return
-        yield m, offsets
+        yield m, offsets, base
         if opts & 4:
             return
         pos = m.end() + (1 if m.end() == m.start() else 0)
@@ -1276,7 +1263,7 @@ def _result(R: Runtime, m, offsets: List[int], shift: int = 0) -> int:
 @_new("NSRegularExpression", "matchesInString:options:range:")
 def _rx_matches(R, obj, sel):
     text = py_str(R, R.x(2)) if R.x(2) else ""
-    R.ret(new_array(R, [_result(R, m, off) for m, off in _matches(R, _rx(R, obj), text, R.x(3), R.x(4), R.x(5))]))
+    R.ret(new_array(R, [_result(R, m, off) for m, off, _base in _matches(R, _rx(R, obj), text, R.x(3), R.x(4), R.x(5))]))
 
 
 @_new("NSRegularExpression", "numberOfMatchesInString:options:range:")
@@ -1288,7 +1275,7 @@ def _rx_count(R, obj, sel):
 @_new("NSRegularExpression", "firstMatchInString:options:range:")
 def _rx_first(R, obj, sel):
     text = py_str(R, R.x(2)) if R.x(2) else ""
-    for m, off in _matches(R, _rx(R, obj), text, R.x(3), R.x(4), R.x(5)):
+    for m, off, _base in _matches(R, _rx(R, obj), text, R.x(3), R.x(4), R.x(5)):
         return R.ret(_result(R, m, off))
     R.ret(0)
 
@@ -1296,7 +1283,7 @@ def _rx_first(R, obj, sel):
 @_new("NSRegularExpression", "rangeOfFirstMatchInString:options:range:")
 def _rx_first_range(R, obj, sel):
     text = py_str(R, R.x(2)) if R.x(2) else ""
-    for m, off in _matches(R, _rx(R, obj), text, R.x(3), R.x(4), R.x(5)):
+    for m, off, _base in _matches(R, _rx(R, obj), text, R.x(3), R.x(4), R.x(5)):
         R.ret(off[m.start()])
         R.m.set_x(1, off[m.end()] - off[m.start()])
         return
@@ -1310,7 +1297,7 @@ def _rx_enumerate(R, obj, sel):
     block = R.x(6)
     stop = R.m.libc.malloc_(8)
     R.m.put_u64(stop, 0)
-    for m, off in list(_matches(R, _rx(R, obj), text, R.x(3), R.x(4), R.x(5))):
+    for m, off, _base in list(_matches(R, _rx(R, obj), text, R.x(3), R.x(4), R.x(5))):
         call_block(R, block, _result(R, m, off), 0, stop)
         if R.m.read(stop, 1) != b"\0":
             break
@@ -1339,10 +1326,10 @@ def expand_template(template: str, m) -> str:
 
 def _replace(R: Runtime, rx: Regex, text: str, opts: int, loc: int, length: int, template: str) -> Tuple[str, int]:
     pieces, last, n = [], 0, 0
-    for m, _off in list(_matches(R, rx, text, opts, loc, length)):
-        pieces.append(text[last:m.start()])
+    for m, _off, base in list(_matches(R, rx, text, opts, loc, length)):
+        pieces.append(text[last:base + m.start()])
         pieces.append(expand_template(template, m))
-        last = m.end()
+        last = base + m.end()
         n += 1
     pieces.append(text[last:])
     return "".join(pieces), n
@@ -1428,13 +1415,16 @@ def _str_range_regex(R, obj, sel):
     loc, length = (R.x(4), R.x(5)) if "range:" in sel else (0, offsets[-1])
     lo, hi = _py_index(offsets, loc), _py_index(offsets, loc + length)
     if opts & 1024:
-        rx = Regex(needle, 1 if opts & 1 else 0)
-        m = (rx.compiled.match if opts & 8 else rx.compiled.search)(text, lo, hi)
+        try:
+            find = Regex(needle, 1 if opts & 1 else 0).of(text[lo:hi])
+        except re.error:
+            find = None
+        m = (find.match if opts & 8 else find.search)(text[lo:hi]) if find else None
         if m is None:
             R.ret(0x7FFFFFFFFFFFFFFF)
             return R.m.set_x(1, 0)
-        R.ret(offsets[m.start()])
-        return R.m.set_x(1, offsets[m.end()] - offsets[m.start()])
+        R.ret(offsets[lo + m.start()])
+        return R.m.set_x(1, offsets[lo + m.end()] - offsets[lo + m.start()])
     found = find_text(text[lo:hi], needle, opts)
     if found is None:
         R.ret(0x7FFFFFFFFFFFFFFF)
@@ -1487,8 +1477,10 @@ def _str_replace_options(R, obj, sel):
     offsets = utf16_offsets(text)
     lo, hi = _py_index(offsets, loc), _py_index(offsets, loc + length)
     if opts & 1024:
-        rx = Regex(find, 1 if opts & 1 else 0)
-        middle = rx.compiled.sub(lambda m: expand_template(repl, m), text[lo:hi])
+        try:
+            middle = Regex(find, 1 if opts & 1 else 0).of(text[lo:hi]).sub(lambda m: expand_template(repl, m), text[lo:hi])
+        except re.error:                                 # (a pattern with a mistake finds nothing)
+            middle = text[lo:hi]
     elif opts & 1:
         middle = re.sub(re.escape(find), lambda m: repl, text[lo:hi], flags=re.IGNORECASE) if find else text[lo:hi]
     else:

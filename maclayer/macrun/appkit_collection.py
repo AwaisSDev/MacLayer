@@ -351,6 +351,7 @@ class Placed:
         self.items: Dict[tuple, Rect] = {}
         self.extras: Dict[tuple, Rect] = {}                 # (kind, section): headers and footers
         self.size = (0.0, 0.0)
+        self.across: Optional[float] = None                 # how long a line could be
 
 
 def _ways(R: Runtime, layout: int, of: int, section: int) -> dict:
@@ -371,16 +372,16 @@ def _ways(R: Runtime, layout: int, of: int, section: int) -> dict:
 
 def flow(R: Runtime, layout: int) -> Placed:
     """Items beside each other, as many as fit in a line; the lines below each other. (Or turned round, if it scrolls sideways.)"""
-    done = R.state.get(("flow", layout))
-    if done is not None:
-        return done
-    of = R.state.get(("layout-of", layout), 0)
-    done = R.state[("flow", layout)] = Placed()
+    done, of = R.state.get(("flow", layout)), R.state.get(("layout-of", layout), 0)
     if not of:
-        return done
+        return done or Placed()
     c, sideways = collection(R, of), bool(R.state.get(("layout", layout), {}).get("scrollDirection", 0))
     wide, high = _room(R, of)
     across = high if sideways else wide                                      # how long a line may be
+    if done is not None and done.across == across:                           # (asked before the view had its width: all anew)
+        return done
+    done = R.state[("flow", layout)] = Placed()
+    done.across = across
     sized = _has(R, c.delegate, "collectionView:layout:sizeForItemAtIndexPath:")
     at = 0.0
     for section, n in enumerate(counts(R, of)):
@@ -440,9 +441,9 @@ def flow(R: Runtime, layout: int) -> Placed:
 def grid(R: Runtime, layout: int) -> Placed:
     """All items equally large, in as many columns as fit."""
     done = R.state.get(("flow", layout))
-    if done is not None:
-        return done
     of = R.state.get(("layout-of", layout), 0)
+    if done is not None and (not of or done.across == _room(R, of)[0]):
+        return done
     done = R.state[("flow", layout)] = Placed()
     if not of:
         return done
@@ -455,6 +456,7 @@ def grid(R: Runtime, layout: int) -> Placed:
         least = view(R, R.send(c.prototype, "view")).frame[2:]
     least = max(1.0, least[0] or 50.0), max(1.0, least[1] or 50.0)
     wide, high = _room(R, of)
+    done.across = wide
     room = max(least[0], wide - left - right)
     columns = max(1, int((room + gap + 0.01) // (least[0] + gap)))
     if most_columns:

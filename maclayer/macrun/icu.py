@@ -19,11 +19,12 @@ NAMES = {0: "U_ZERO_ERROR", 1: "U_ILLEGAL_ARGUMENT_ERROR", 7: "U_MEMORY_ALLOCATI
 
 class Pattern:
     def __init__(self, source: str, flags: int):
-        from .foundation_misc import icu_to_python
+        from .regexes import expression
 
         self.source, self.flags = source, flags
-        ours = (re.I if flags & 2 else 0) | (re.X if flags & 4 else 0) | (re.M if flags & 8 else 0) | (re.S if flags & 32 else 0)
-        self.compiled = re.compile(re.escape(source) if flags & 16 else icu_to_python(source), ours)
+        self.expression = expression(source, bool(flags & 2), bool(flags & 4), bool(flags & 32), bool(flags & 8), bool(flags & 1),
+                                     bool(flags & 16))
+        self.compiled = self.expression.of("")
         self.text, self.at, self.length = "", 0, 0
         self.start, self.limit, self.appended = 0, 0, 0
         self.match: Optional[re.Match] = None
@@ -120,6 +121,7 @@ def _set_text(L):
     if p is None or not _status(L, 3):
         return
     p.text, p.at = units(L, L.arg(1), L.iarg(2)), L.arg(1)
+    p.compiled = p.expression.of(p.text)
     p.start, p.limit, p.appended, p.match = 0, len(p.text), 0, None
 
 

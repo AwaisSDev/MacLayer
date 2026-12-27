@@ -125,6 +125,7 @@ extern NSApplication *NSApp;
 #define NSWindowStyleMaskResizable (1 << 3)
 #define NSBackingStoreBuffered 2
 @interface NSWindow : NSResponder
+- (BOOL)isKeyWindow;
 - (instancetype)initWithContentRect:(NSRect)r styleMask:(NSUInteger)style backing:(NSUInteger)b defer:(BOOL)d;
 @property (copy) NSString *title;
 @property (strong) NSView *contentView;

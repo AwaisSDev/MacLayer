@@ -1306,6 +1306,16 @@ static Member *person(NSString *first, NSString *last, BOOL member) {
     self.popover.delegate = self;
     self.popover.behavior = 1;
     [self.popover showRelativeToRect:NSMakeRect(0, 0, 0, 0) ofView:self.anchor preferredEdge:3];
+    /* the keyboard goes along only if something in it wants it */
+    say(@"keyboard in it: %d", [self.page.view.window isKeyWindow]);
+    NSPopover *asks = [NSPopover new];
+    NSViewController *form = [NSViewController new];
+    form.view = [[NSView alloc] initWithFrame:NSMakeRect(0, 0, 100, 40)];
+    [form.view addSubview:[[NSTextField alloc] initWithFrame:NSMakeRect(5, 5, 90, 22)]];
+    asks.contentViewController = form;
+    [asks showRelativeToRect:NSMakeRect(0, 0, 0, 0) ofView:self.anchor preferredEdge:1];
+    say(@"keyboard in the one with a field: %d", [form.view.window isKeyWindow]);
+    [asks close];
     NSRect f = self.page.view.window.frame;
     say(@"popover at %.0f,%.0f %.0fx%.0f shown %d", f.origin.x, f.origin.y, f.size.width, f.size.height, self.popover.isShown);
     self.animation = [[NSViewAnimation alloc] initWithViewAnimations:@[@{NSViewAnimationTargetKey: self.anchor,
@@ -1925,6 +1935,17 @@ static int tiles;
     b = [NSButton buttonWithTitle:@"Say" target:self action:@selector(done)];
     b.frame = NSMakeRect(120, 260, 100, 30);
     [root addSubview:b];
+    /* a layout that is asked before its view has a width, and again when it has one */
+    NSScrollView *around = [[NSScrollView alloc] initWithFrame:NSMakeRect(0, 0, 0, 0)];
+    NSCollectionView *early = [[NSCollectionView alloc] initWithFrame:NSMakeRect(0, 0, 0, 0)];
+    NSCollectionViewFlowLayout *flow = [NSCollectionViewFlowLayout new];
+    early.collectionViewLayout = flow;
+    early.dataSource = self;
+    around.documentView = early;
+    [flow layoutAttributesForItemAtIndexPath:[NSIndexPath indexPathForItem:1 inSection:0]];
+    around.frame = NSMakeRect(0, 0, 230, 100);
+    NSRect second = [flow layoutAttributesForItemAtIndexPath:[NSIndexPath indexPathForItem:1 inSection:0]].frame;
+    say(@"beside the first: %d", second.origin.x >= 50 && second.origin.y == 0);
     [self performSelector:@selector(wide) withObject:nil afterDelay:0.05];
 }
 - (void)tell:(NSString *)what {

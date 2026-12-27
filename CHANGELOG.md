@@ -66,6 +66,10 @@
 - `layoutSubtreeIfNeeded` works for views that are in no window yet, and a collection view's item has its place when the program gets it
   (programs choose text sizes by that).
 - A picture behind other views stretches with them: image views no longer insist on their own height.
+- Regular expressions are read as ICU reads them: `\p{...}` with categories, scripts and other properties, sets of sets (`[a-z&&[^aeiou]]`),
+  `(?i)` in the middle, look-behind over several lengths, `\R`, `\X`, `\h`, all ends of lines, and a range of a text that stands for itself.
+- A popover leaves the keyboard to the window below it if nothing in it wants it, so that one can go on typing beside suggestions.
+- A flow layout that is asked before its collection view has a width reckons again when there is one.
 - SwiftUI: gradients in shapes with even-odd filling (edges, frames) fill no more than the shape. Views that clip do so at round corners too.
 - On Intel, ten methods of AVFoundation and others that have an `error:` in the end no longer end the program.
 - SwiftUI has `EllipticalGradient`.
