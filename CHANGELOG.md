@@ -56,6 +56,12 @@
 - `dispatch_set_context` and `dispatch_get_context`: Swift's `Task.sleep` with a tolerance jumped to nowhere without them.
 - Addresses with characters that they cannot have: programs made for macOS 14 or later get them encoded (`URL(string:)`), all when they ask for
   it. `NSDecimalRound` to 28 places or more no longer ends the program.
+- Expressions count: `NSExpression(format: "(1 + n) * 2 ** 3")`, functions (`sum`, `max`, `sqrt`...) and parts of lists (`friends[0]`,
+  `friends[SIZE]`), in predicates too.
+- NaturalLanguage: `NLTokenizer` (words, sentences, paragraphs) and `NLLanguageRecognizer`, which tells about forty languages by their script,
+  letters and small words. `CFStringTokenizer` cuts texts the same way.
+- For Swift programs: diffable data sources of collection views and tables, AppKit's attributes in `AttributedString`, measurements as texts
+  (`formatted(.measurement(...))`), `Locale.measurementSystem`, `NSExpression(format:)`.
 - SwiftUI: gradients in shapes with even-odd filling (edges, frames) fill no more than the shape. Views that clip do so at round corners too.
 - On Intel, ten methods of AVFoundation and others that have an `error:` in the end no longer end the program.
 - SwiftUI has `EllipticalGradient`.

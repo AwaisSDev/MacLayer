@@ -34,7 +34,7 @@ _CLASSES = [
     ("NSCursor", "NSObject"), ("NSAppearance", "NSObject"), ("NSHelpManager", "NSObject"),
     ("NSTrackingArea", "NSObject"), ("NSAnimationContext", "NSObject"), ("NSHapticFeedbackManager", "NSObject"),
     ("NSFontManager", "NSObject"), ("NSColorPanel", "NSPanel"), ("NSFontPanel", "NSPanel"), ("NSSavePanel", "NSPanel"), ("NSOpenPanel", "NSSavePanel"),
-    ("NSToolbar", "NSObject"), ("NSToolbarItem", "NSObject"), ("NSPopover", "NSResponder"),
+    ("NSGlyphInfo", "NSObject"), ("NSToolbar", "NSObject"), ("NSToolbarItem", "NSObject"), ("NSPopover", "NSResponder"),
     ("NSVisualEffectView", "NSView"), ("NSScrollView", "NSView"), ("NSClipView", "NSView"), ("NSScroller", "NSControl"),
     ("NSTableView", "NSControl"), ("NSOutlineView", "NSTableView"), ("NSTableColumn", "NSObject"),
     ("NSTableHeaderView", "NSView"), ("NSTableCellView", "NSView"), ("NSTableRowView", "NSView"),

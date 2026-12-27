@@ -161,6 +161,9 @@ extension UTType {
   public static var mpeg: UTType { return UTType(known: "public.mpeg") }
   public static var mpeg4Audio: UTType { return UTType(known: "public.mpeg-4-audio") }
   public static var mpeg4Movie: UTType { return UTType(known: "public.mpeg-4") }
+  public static var mpeg2TransportStream: UTType { return UTType(known: "public.mpeg-2-transport-stream") }
+  public static var rawImage: UTType { return UTType(known: "public.camera-raw-image") }
+  public static var livePhoto: UTType { return UTType(known: "com.apple.live-photo") }
   public static var message: UTType { return UTType(known: "public.message") }
   public static var movie: UTType { return UTType(known: "public.movie") }
   public static var osaScript: UTType { return UTType(known: "com.apple.applescript.script") }

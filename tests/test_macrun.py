@@ -1882,6 +1882,33 @@ def test_collector_sees_what_python_stops_tracking(monkeypatch):
 
 
 @needs_unicorn
+def test_swift_lists_and_languages():
+    """Diffable data sources of collection views and tables, AppKit's attributes in attributed strings, tokens and languages, measurements,
+    arithmetic in expressions."""
+    r = run_mac(DATA / "swift" / "Lists", env={"MACLAYER_GUI": "image"})
+    assert r.returncode == 0, r.stderr.decode()
+    assert r.stdout.decode().splitlines() == [
+        'shown ["apple 0.0", "pear 0.1", "plum 1.0"] 2 2',
+        'applied',
+        'then ["fig", "apple", "pear"] [1, 2] true fig true',
+        'rows ["odd", "1", "3", "even", "2"] 4 odd',
+        'attributes true 24.0 1',
+        'and back 3 true',
+        'words ["Hello", "👋🏽", "it\\\'s", "3.14", "o\\\'clock", "Größe", "日", "本"]',
+        "kinds [0, 4, 0, 1, 0] it's",
+        'sentences 3',
+        'languages ["en", "de", "fr", "ja", "ru"] true',
+        'only true 2',
+        'system true true °F m',
+        'warm 71°F 22° 71 degrees Fahrenheit 21,5°',
+        'far 3.11 mi 5 kilometers 5,000 m',
+        'expression 14 3 -9 2 2.5 512 4 8.5 6 7 2',
+        'written (a + 2) * 3 - max({b, 1}) true',
+        'cache 1000',
+    ]
+
+
+@needs_unicorn
 def test_swift_services():
     """What programs of today use of Foundation, Network, CryptoKit and os."""
     r = run_mac(DATA / "swift" / "Services")

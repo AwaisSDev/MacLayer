@@ -1897,4 +1897,10 @@ NS_ASSUME_NONNULL_END
 @interface NSException (Raising)
 + (void)raise:(NSString * _Nonnull)name format:(NSString * _Nonnull)format, ...;
 @end
+@interface NSExpression (Arguments)
++ (NSExpression * _Nonnull)expressionWithFormat:(NSString * _Nonnull)format arguments:(va_list)arguments;
+@end
+@interface NSURLCache (Directory)
+- (instancetype _Nonnull)initWithMemoryCapacity:(NSInteger)memoryCapacity diskCapacity:(NSInteger)diskCapacity directoryURL:(NSURL * _Nullable)url NS_SWIFT_NAME(init(__memoryCapacity:diskCapacity:directoryURL:));
+@end
 

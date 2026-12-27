@@ -7,6 +7,15 @@
 
 @_exported import Foundation // Clang module
 
+extension NSExpression {
+  // + (NSExpression *)expressionWithFormat:(NSString *)expressionFormat, ...;
+  public
+  convenience init(format expressionFormat: __shared String, _ args: CVarArg...) {
+    let va_args = getVaList(args)
+    self.init(format: expressionFormat, arguments: va_args)
+  }
+}
+
 extension NSPredicate {
   // + (NSPredicate *)predicateWithFormat:(NSString *)predicateFormat, ...;
   public

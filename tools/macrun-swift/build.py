@@ -64,14 +64,15 @@ OVERLAYS = [
                     *[f"overlays/Foundation/{f}.swift" for f in (
                         "Boxing", "Errors", "UUID", "IndexSet", "IndexPath", "URLResourceValues", "URLRequest",
                         "URLComponents", "DateComponents", "Calendar", "TimeZone", "PersonNameComponents",
-                        "AffineTransform", "PlistEncoder", "Observation", "Coding", "Scanner", "Files", "More", "Sequences", "New/Support")],
+                        "AffineTransform", "PlistEncoder", "Observation", "Coding", "Scanner", "Files", "More", "Sequences", "New/Support", "New/Measurements")],
                     *[f"overlays/Foundation/Combine/{f}.swift" for f in (
                         "Codable", "CombineTypealiases", "Publishers+Locking", "Publishers+KeyValueObserving", "Publishers+NotificationCenter", "Publishers+Timer",
                         "Publishers+URLSession", "Schedulers+OperationQueue", "Schedulers+RunLoop")]],
      "/usr/lib/swift/libswiftFoundation.dylib", ["-I", str(SDK / "usr/include/Darwin"), "-I", str(SDK / "usr/include"),
                                                  "-Xcc", "-DSWIFT_SDK_OVERLAY_DISPATCH_EPOCH=2"]),
     *[(m, [f"overlays/{m}/{f}.swift"], f"/usr/lib/swift/libswift{m}.dylib", COMMON) for m, f in (
-        ("CoreMedia", "Time"), ("QuartzCore", "QuartzCore"), ("AppKit", "AppKit"))],
+        ("CoreMedia", "Time"), ("QuartzCore", "QuartzCore"))],
+    ("AppKit", [f"overlays/AppKit/{f}.swift" for f in ("AppKit", "Attributes", "Diffable")], "/usr/lib/swift/libswiftAppKit.dylib", COMMON),
     ("UniformTypeIdentifiers", ["overlays/UniformTypeIdentifiers/UTType.swift"],
      "/System/Library/Frameworks/UniformTypeIdentifiers.framework/Versions/A/UniformTypeIdentifiers", COMMON),
     # frameworks written in Swift alone
@@ -93,6 +94,7 @@ OVERLAYS = [
      "/System/Library/Frameworks/_Translation_SwiftUI.framework/Versions/A/_Translation_SwiftUI", COMMON),
     ("IOKit", ["overlays/IOKit/IOKit.swift"], "/usr/lib/swift/libswiftIOKit.dylib", []),
     ("WidgetKit", ["overlays/WidgetKit/WidgetKit.swift"], "/System/Library/Frameworks/WidgetKit.framework/Versions/A/WidgetKit", COMMON),
+    ("NaturalLanguage", ["overlays/NaturalLanguage/NaturalLanguage.swift"], "/usr/lib/swift/libswiftNaturalLanguage.dylib", COMMON),
     ("WebKit", ["overlays/WebKit/WebKit.swift"], "/usr/lib/swift/libswiftWebKit.dylib", COMMON),
 ]
 SWIFT_ONLY = {"Network", "CryptoKit", "ExtensionFoundation", "StoreKit", "XPC", "_Translation_SwiftUI", "WidgetKit", "IOKit"}
@@ -216,6 +218,7 @@ LIBRARIES = {
     "Security": ("/System/Library/Frameworks/Security.framework/Versions/A/Security", {"certificates", "*:sec_", "*:OS_sec", "*:Sec"}),
     "CoreFoundation": ("/System/Library/Frameworks/CoreFoundation.framework/Versions/A/CoreFoundation",
                        {"*:CF", "corefoundation"}),
+    "NaturalLanguage": ("/System/Library/Frameworks/NaturalLanguage.framework/Versions/A/NaturalLanguage", {"*:NL"}),
 }
 
 
@@ -263,9 +266,9 @@ def write_sdk_libraries() -> None:
             for dylib in (Machine.LIBRARIES / "libc.dylib", Machine.LIBRARIES / "libunwind.dylib"):
                 syms += [n for n in load_macho(str(dylib)).symbols if n.startswith("_")] + ["___bzero"]
             syms += LIBSYSTEM_DATA
-        if lib == "Foundation":
+        if lib in ("Foundation", "NaturalLanguage"):
             # string constants the SDK header declares (provided at run time by the constant fallback)
-            header = (SDK / "System/Library/Frameworks/Foundation.framework/Headers/Foundation.h").read_text()
+            header = (SDK / f"System/Library/Frameworks/{lib}.framework/Headers/{lib}.h").read_text()
             syms += ["_" + m for m in re.findall(r"^FOUNDATION_EXPORT [^(;]*\bconst (\w+)", header, re.M)]
         made = SDK / f"System/Library/Frameworks/{lib}.framework/Headers/{lib}Generated.h"
         if made.is_file():

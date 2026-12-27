@@ -118,9 +118,11 @@ extension NSEvent {
 
 // ---- names inside Foundation's classes
 
+extension NSUnderlineStyle: Hashable {}
 extension NSString { public typealias DrawingOptions = NSStringDrawingOptions }
 
 extension NSAttributedString {
+  public typealias TextEffectStyle = NSTextEffectStyle
   public typealias DocumentType = NSAttributedStringDocumentType
   public typealias DocumentAttributeKey = NSAttributedStringDocumentAttributeKey
   public typealias DocumentReadingOptionKey = NSAttributedStringDocumentReadingOptionKey

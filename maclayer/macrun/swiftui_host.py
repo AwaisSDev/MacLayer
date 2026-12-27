@@ -257,35 +257,6 @@ def _outsets(L):
     L.ret(0)
 
 
-# ======================================================================= texts cut into pieces
-
-@libc("CFStringTokenizerCreate")
-def _tokenizer(L):
-    """(allocator, string, CFRange range, options, locale)"""
-    R = _R(L)
-    text = py_str(R, L.arg(1)).encode("utf-16-le", "surrogatepass").decode("utf-16-le", "surrogatepass")
-    start, length, unit = L.arg(2), L.arg(3), L.arg(4) & 0xFF
-    rx = {0: r"\w+", 1: r"[^.!?\n]*(?:[.!?]+\s*|\n+|$)", 2: r"[^\n]*(?:\n|$)", 3: r"\S+\s*", 4: r"\w+|\W+"}.get(unit, r"\w+")
-    obj = R.alloc(R.host("__NSCFType"), 16)
-    R.state[obj] = {"pieces": [(start + m.start(), m.end() - m.start()) for m in re.finditer(rx, text[start:start + length]) if m[0]], "at": -1}
-    L.ret(obj)
-
-
-@libc("CFStringTokenizerAdvanceToNextToken")
-def _next_token(L):
-    t = _R(L).state[L.arg(0)]
-    t["at"] += 1
-    L.ret(1 if t["at"] < len(t["pieces"]) else 0)
-
-
-@libc("CFStringTokenizerGetCurrentTokenRange")
-def _token_range(L):
-    from .corefoundation import _ret_range
-
-    t = _R(L).state[L.arg(0)]
-    _ret_range(L, *(t["pieces"][t["at"]] if 0 <= t["at"] < len(t["pieces"]) else (0xFFFFFFFFFFFFFFFF, 0)))
-
-
 # ======================================================================= dates
 
 @libc("_CFDateFormatterCreateSkeletonFromTemplate")

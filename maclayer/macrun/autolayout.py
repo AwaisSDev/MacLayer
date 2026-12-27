@@ -342,11 +342,16 @@ def _constraints(R, obj, sel):
 
 @method("NSView", "layoutSubtreeIfNeeded")
 def _layout_now(R, obj, sel):
-    from .appkit import view, window
+    from .appkit import view, window, within
 
     v = view(R, obj)
     if v.window:
         layout_window(R, window(R, v.window))
+        for each in list(R.data_cells.get("collections", [])):             # (their items come with their layout)
+            if view(R, each).window == v.window and (each == obj or within(R, view(R, each), obj)):
+                from .appkit_collection import fill
+
+                fill(R, each)
     else:
         request_layout(R)
 

@@ -3,14 +3,15 @@
 Supported: comparisons (= == != <> < > <= >= BEGINSWITH ENDSWITH CONTAINS LIKE MATCHES IN BETWEEN, with the
 [c] and [d] modifiers), AND/OR/NOT (&& || !), ANY/ALL/NONE, TRUEPREDICATE/FALSEPREDICATE, SELF, key paths
 (through KVC, with @count and the other operators), $VARIABLES, %@ %K and numeric arguments, literals and
-{ lists }; compound predicates and block predicates. Anything else in a format raises
+{ lists }, arithmetic (+ - * / **) and functions (sum, abs, sqrt...); compound predicates and block predicates. Anything else in a format raises
 NSInvalidArgumentException, as Foundation does for a format it cannot parse.
 """
 
 from __future__ import annotations
 
+import math
 import re
-from typing import Callable, List
+from typing import Callable, List, Optional
 
 from .foundation import _signed, bool_number, new_array, new_number, new_string, py_str
 from .foundation_collections import _cls_new, _items, _new, _raise, compare
@@ -48,9 +49,10 @@ class ParseError(ValueError):
 
 _TOKEN = re.compile(r"""\s*(?:
     (?P<string>"(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*')
-  | (?P<number>-?(?:0[xX][0-9a-fA-F]+|\d+\.?\d*(?:[eE][+-]?\d+)?|\.\d+))
+  | (?P<number>(?:0[xX][0-9a-fA-F]+|\d+\.?\d*(?:[eE][+-]?\d+)?|\.\d+))
   | (?P<arg>%(?:@|K|(?:ll|l|h|q|z)?[diuxX]|l?f|g))
-  | (?P<op>==|=<|=>|!=|<>|<=|>=|&&|\|\||[=<>!(){},\[\]])
+  | (?P<op>==|=<|=>|!=|<>|<=|>=|&&|\|\||\*\*|[=<>!(){},\[\]+*/-])
+  | (?P<call>(?:[A-Za-z_]+:)+(?=\())
   | (?P<word>[$@#]?[A-Za-z_][A-Za-z0-9_]*(?:\.[@A-Za-z_][A-Za-z0-9_]*)*)
 )""", re.X)
 _COMPARE = {"=": "==", "==": "==", "!=": "!=", "<>": "!=", "<": "<", ">": ">", "<=": "<=", "=<": "<=",
@@ -60,13 +62,14 @@ _WORDS = ("BEGINSWITH", "ENDSWITH", "CONTAINS", "LIKE", "MATCHES", "IN", "BETWEE
 
 class Parser:
     def __init__(self, R: Runtime, fmt: str, take: Callable[[str], object]):
-        self.R, self.take = R, take
+        self.R = R
         self.tokens, pos = [], 0
         while fmt[pos:].strip():
             m = _TOKEN.match(fmt, pos)
             if not m:
                 raise ParseError(fmt)
-            self.tokens.append((m.lastgroup, m.group(m.lastgroup)))
+            t = m.group(m.lastgroup)                     # (arguments are taken here: what is in parentheses may be read twice)
+            self.tokens.append((m.lastgroup, (t, take("@" if t == "%K" else t[1:])) if m.lastgroup == "arg" else t))
             pos = m.end()
         self.fmt, self.i = fmt, 0
 
@@ -147,6 +150,56 @@ class Parser:
 
     def expression(self):
         """(value(object, variables), its text)"""
+        return self.chain(self.product, "+", "-")
+
+    def product(self):
+        return self.chain(self.power, "*", "/")
+
+    def chain(self, part, *ops):
+        left = part()
+        while self.peek(*ops):
+            op = self.tokens[self.i][1]
+            self.i += 1
+            left = function(self.R, _OPERATORS[op], [left, part()])
+        return left
+
+    def power(self):
+        base = self.signed()
+        return function(self.R, _OPERATORS["**"], [base, self.power()]) if self.eat("**") else base
+
+    def signed(self):
+        if not self.eat("-"):
+            return self.indexed()
+        kind, t = self.tokens[self.i] if self.i < len(self.tokens) else ("", "")
+        if kind == "number":
+            self.tokens[self.i] = kind, "-" + t
+            return self.indexed()
+        return function(self.R, "multiply:by:", [self.constant(new_number(self.R, -1), "-1"), self.signed()])
+
+    def indexed(self):
+        """What it is, and after it the parts of lists: friends[0], friends[SIZE]."""
+        e = self.primary()
+        while self.eat("["):
+            R, list_, (kind, t) = self.R, e, self.tokens[self.i] if self.i < len(self.tokens) else ("", "")
+            word = t.upper() if kind == "word" else ""
+            if word in ("FIRST", "LAST", "SIZE"):
+                self.i += 1
+                at = Expression(lambda o, v: 0, word, CONSTANT, 0)
+            else:
+                at = self.expression()
+            self.need("]")
+
+            def value(o, v, list_=list_, at=at, word=word):
+                items = _items(R, list_[0](o, v))
+                if word == "SIZE":
+                    return new_number(R, len(items))
+                i = {"FIRST": 0, "LAST": len(items) - 1}.get(word)
+                i = _signed(R.send(at[0](o, v), "integerValue"), 64) if i is None else i
+                return items[i] if 0 <= i < len(items) else 0
+            e = Expression(value, f"{list_[1]}[{at[1]}]", FUNCTION, ("objectFrom:withIndex:", [list_, at]))
+        return e
+
+    def primary(self):
         if self.i >= len(self.tokens):
             raise ParseError(self.fmt)
         R, (kind, t) = self.R, self.tokens[self.i]
@@ -159,9 +212,9 @@ class Parser:
             n = int(t, 16) if "x" in t.lower() else float(t) if re.search("[.eE]", t) else int(t)
             return self.constant(new_number(R, n, "d" if isinstance(n, float) else "q"), t)
         if kind == "arg":
+            t, v = t
             if t == "%K":
-                return self.key_path(py_str(R, self.take("@")))
-            v = self.take(t[1:])
+                return self.key_path(py_str(R, v))
             if t == "%@":
                 text = "nil" if not v else py_str(R, R.send(v, "description"))
                 return Expression(lambda o, _v: v, f'"{text}"' if v and R.is_kind(v, "NSString") else text, CONSTANT, v)
@@ -177,6 +230,18 @@ class Parser:
         if t == "(":
             e = self.expression()
             self.need(")")
+            return e
+        if kind == "call" or kind == "word" and self.peek("(") and re.fullmatch("[a-z_]+", t):
+            self.need("(")
+            args: List[Expression] = []
+            while not self.peek(")"):
+                args.append(self.expression())
+                if not self.eat(","):
+                    break
+            self.need(")")
+            e = function(R, t if kind == "call" else t + ":" if args else t, args)
+            if e is None:
+                raise ParseError(self.fmt)
             return e
         if kind != "word":
             raise ParseError(self.fmt)
@@ -316,9 +381,9 @@ def _arguments(R: Runtime, fmt: str, va: int) -> int:
     return R.m.variadic(va, format_kinds(fmt))
 
 
-@_cls_new("NSPredicate", "predicateWithFormat:", "predicateWithFormat:arguments:")
-def _with_format(R, cls, sel):
-    pos = [_arguments(R, py_str(R, R.x(2)), R.x(3) if sel.endswith("arguments:") else R.m.sp)]
+def _taker(R: Runtime, at: int):
+    """What gives a format its arguments, one after the other, from where they lie."""
+    pos = [at]
 
     def take(spec: str):
         raw = R.m.u64(pos[0])
@@ -331,7 +396,12 @@ def _with_format(R, cls, sel):
             raw &= 0xFFFFFFFF
         pos[0] += 8
         return raw
-    _parse(R, py_str(R, R.x(2)), take)
+    return take
+
+
+@_cls_new("NSPredicate", "predicateWithFormat:", "predicateWithFormat:arguments:")
+def _with_format(R, cls, sel):
+    _parse(R, py_str(R, R.x(2)), _taker(R, _arguments(R, py_str(R, R.x(2)), R.x(3) if sel.endswith("arguments:") else R.m.sp)))
 
 
 @_cls_new("NSPredicate", "predicateWithFormat:argumentArray:")
@@ -473,48 +543,105 @@ def _ex_block(R, cls, sel):
         lambda o, v: call_block(R, block, o, new_array(R, [a[0](o, v) for a in args]), v), "BLOCK", BLOCK, block)))
 
 
+def _divide(n):
+    if all(isinstance(i, int) for i in n) and n[1]:       # (whole numbers stay whole: 10 / 4 is 2)
+        whole = abs(n[0]) // abs(n[1])
+        return whole if (n[0] < 0) == (n[1] < 0) else -whole
+    return n[0] / n[1] if n[1] else math.copysign(math.inf, n[0]) if n[0] else math.nan
+
+
+def _raise_to(n):
+    try:
+        got = float(n[0]) ** float(n[1])
+    except ZeroDivisionError:
+        return math.inf
+    except OverflowError:
+        return math.inf
+    return math.nan if isinstance(got, complex) else got
+
+
+def _middle(n):
+    n = sorted(n)
+    return (n[(len(n) - 1) // 2] + n[len(n) // 2]) / 2
+
+
+def _spread(n):
+    mean = sum(n) / len(n)
+    return (sum((i - mean) ** 2 for i in n) / len(n)) ** 0.5
+
+
 _FUNCTIONS = {
-    "sum:": sum, "count:": len, "min:": min, "max:": max, "average:": lambda n: sum(n) / len(n),
+    "sum:": sum, "count:": len, "min:": min, "max:": max, "average:": lambda n: sum(n) / len(n), "median:": _middle, "stddev:": _spread,
     "add:to:": lambda n: n[0] + n[1], "from:subtract:": lambda n: n[0] - n[1], "multiply:by:": lambda n: n[0] * n[1],
-    "divide:by:": lambda n: n[0] / n[1], "modulus:by:": lambda n: n[0] % n[1], "abs:": lambda n: abs(n[0]),
-    "sqrt:": lambda n: n[0] ** 0.5, "floor:": lambda n: float(n[0] // 1), "ceiling:": lambda n: float(-(-n[0] // 1)),
-    "raise:toPower:": lambda n: n[0] ** n[1],
+    "divide:by:": _divide, "modulus:by:": lambda n: math.fmod(n[0], n[1]) if n[1] else math.nan, "abs:": lambda n: abs(n[0]),
+    "sqrt:": lambda n: n[0] ** 0.5 if n[0] >= 0 else math.nan, "floor:": lambda n: math.floor(n[0]), "ceiling:": lambda n: math.ceil(n[0]),
+    "trunc:": lambda n: math.trunc(n[0]), "raise:toPower:": _raise_to, "ln:": lambda n: math.log(n[0]) if n[0] > 0 else math.nan,
+    "log:": lambda n: math.log10(n[0]) if n[0] > 0 else math.nan, "exp:": lambda n: _raise_to((math.e, n[0])),
+    "bitwiseAnd:with:": lambda n: int(n[0]) & int(n[1]), "bitwiseOr:with:": lambda n: int(n[0]) | int(n[1]),
+    "bitwiseXor:with:": lambda n: int(n[0]) ^ int(n[1]), "leftshift:by:": lambda n: int(n[0]) << int(n[1]), "rightshift:by:": lambda n: int(n[0]) >> int(n[1]),
 }
+_OPERATORS = {"+": "add:to:", "-": "from:subtract:", "*": "multiply:by:", "/": "divide:by:", "**": "raise:toPower:"}
 
 
-@_cls_new("NSExpression", "expressionForFunction:arguments:")
-def _ex_function(R, cls, sel):
-    name, args = py_str(R, R.x(2)), [_expr(R, i) for i in _items(R, R.x(3))]
+def _number(R: Runtime, obj: int):
+    """A number as a program counts with it: whole or not."""
+    if not obj:
+        return 0
+    if not R.is_kind(obj, "NSNumber") or R.is_kind(obj, "NSDecimalNumber"):
+        return R.send(obj, "doubleValue", float_result=True)
+    st = R.state.get(obj)
+    n = st[0] if isinstance(st, tuple) and st else 0
+    return n if isinstance(n, float) else int(n)
+
+
+def function(R: Runtime, name: str, args: List[Expression]) -> Optional[Expression]:
+    """A function of the predicate language by its method's name; None if there is none."""
     if name in ("uppercase:", "lowercase:"):
         change = str.upper if name[0] == "u" else str.lower
         value = lambda o, v: new_string(R, change(py_str(R, args[0][0](o, v))))  # noqa: E731
     elif name == "now":
         value = lambda o, v: R.send(R.host("NSDate").addr, "date")  # noqa: E731
-    elif name in _FUNCTIONS:
+    elif name in _FUNCTIONS and args:
         def value(o, v):
             given = [a[0](o, v) for a in args]
             if len(given) == 1 and given[0] and R.is_kind(given[0], "NSArray"):
                 given = _items(R, given[0])
-            got = _FUNCTIONS[name]([R.send(g, "doubleValue", float_result=True) if g else 0.0 for g in given])
-            return new_number(R, got, "d" if isinstance(got, float) and got != int(got) else "q")
+            got = _FUNCTIONS[name]([_number(R, g) for g in given]) if given else 0
+            return new_number(R, got, "d" if isinstance(got, float) and (not math.isfinite(got) or got != int(got)) else "q")
     else:
+        return None
+    sign = next((k for k, n in _OPERATORS.items() if n == name), None)
+    text = f" {sign} ".join(f"({a[1]})" if a.kind == FUNCTION and _weaker(a, sign) else a[1] for a in args) if sign and len(args) == 2 else \
+        f"{name.partition(':')[0]}({', '.join(a[1] for a in args)})"
+    return Expression(value, text, FUNCTION, (name, args))
+
+
+def _weaker(e: Expression, than: str) -> bool:
+    inner = next((k for k, n in _OPERATORS.items() if n == e.what[0]), None)
+    rank = {"+": 0, "-": 0, "*": 1, "/": 1, "**": 2}
+    return inner is not None and (rank[inner] < rank[than] or rank[inner] == rank[than] and than in "-/**")
+
+
+@_cls_new("NSExpression", "expressionForFunction:arguments:")
+def _ex_function(R, cls, sel):
+    name = py_str(R, R.x(2))
+    e = function(R, name, [_expr(R, i) for i in _items(R, R.x(3))])
+    if e is None:
         return _raise(R, "NSInvalidArgumentException", f"{name} is not a supported method.")
-    R.ret(new_expression(R, Expression(value, f"{name.partition(':')[0]}({', '.join(a[1] for a in args)})", FUNCTION,
-                                       (name, args))))
+    R.ret(new_expression(R, e))
 
 
-@_cls_new("NSExpression", "expressionWithFormat:", "expressionWithFormat:argumentArray:")
+@_cls_new("NSExpression", "expressionWithFormat:", "expressionWithFormat:argumentArray:", "expressionWithFormat:arguments:")
 def _ex_format(R, cls, sel):
     fmt = py_str(R, R.x(2))
-    args = iter(_items(R, R.x(3))) if sel.endswith("Array:") else None
-    pos = [0 if args is not None else _arguments(R, fmt, R.m.sp)]
+    if sel.endswith("Array:"):
+        args = iter(_items(R, R.x(3)))
 
-    def take(spec: str):
-        if args is not None:
+        def take(spec: str):
             v = next(args)
             return v if spec == "@" else R.state[v][0]
-        pos[0] += 8
-        return R.m.u64(pos[0] - 8)
+    else:
+        take = _taker(R, _arguments(R, fmt, R.x(3) if sel.endswith("arguments:") else R.m.sp))
     try:
         p = Parser(R, fmt, take)
         e = p.expression()
