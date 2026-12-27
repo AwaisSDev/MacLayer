@@ -1963,7 +1963,81 @@ def _host_type(R: Runtime, c, sel: str) -> Optional[str]:
     return _HOST_TYPES.get(sel[3].lower() + sel[4:-1] if sel.startswith("set") and sel.endswith(":") else sel)
 
 
+# What structures are called, by their members; two or four numbers are told apart by their encoding and the property's name.
+_STRUCTS = {"QQ": "{_NSRange=QQ}", "qiIq": "{CMTime=qiIq}", "qiIqqiIq": "{CMTimeRange={CMTime=qiIq}{CMTime=qiIq}}",
+            "dddddd": "{CGAffineTransform=dddddd}", "d" * 16: "{CATransform3D=dddddddddddddddd}"}
+
+
+def _members(t: str) -> str:
+    return re.sub(r"\{[^={}]*=|[{}]", "", t)
+
+
+def _struct_kind(t: str, sel: str) -> str:
+    """The name NSValue has for a structure of up to four numbers."""
+    name = re.match(r"\{(?:CG|NS|_NS)?(\w+)=", t)
+    if name:
+        return name[1]
+    if _members(t) == "dddd":
+        return "Rect" if t.count("{") > 1 else "EdgeInsets"
+    return "Size" if re.search("size|spacing|increments|ratio", sel, re.I) else "Point"
+
+
+def _get_struct(R: Runtime, obj: int, sel: str, t: str) -> int:
+    """What a getter gives that returns a structure, as an NSValue."""
+    m, members = R.m, _members(t)
+    r, second, floats = R.send(obj, sel, full=True)
+    value = R.alloc(R.host("NSValue"))
+    if set(members) == {"d"} and len(members) <= 4:
+        R.state[value] = (_struct_kind(t, sel), floats[:len(members)])
+    elif members == "QQ":
+        R.state[value] = ("Range", (r, second))
+    else:
+        from .foundation_invocation import type_size
+
+        named = t if "=" in t else _STRUCTS.get(members, t)
+        size = type_size(named)
+        if size <= 16:
+            raw = struct.pack("<QQ", r, second)[:size]
+        elif m.ARCH != "arm64" and (R.lookup(R.class_of(obj), sel) or ("",))[0] == "guest":
+            raw = m.read(m.big_result, size)
+            m.libc.free_(m.big_result)
+        else:
+            raw = m.read(_result_room(R), size)
+        R.state[value] = ("CATransform3D", struct.unpack("<16d", raw)) if members == "d" * 16 else ("bytes", raw, named)
+    return value
+
+
+def _set_struct(R: Runtime, obj: int, setter: str, t: str, value: int) -> None:
+    from .foundation_objects import value_bytes
+
+    raw, members = value_bytes(R, value), _members(t)
+    if set(members) == {"d"} and len(members) <= 4:
+        return R.send(obj, setter, fargs=struct.unpack(f"<{len(members)}d", raw.ljust(8 * len(members), b"\0")[:8 * len(members)]))
+    if len(raw) <= 16:
+        return R.send(obj, setter, *struct.unpack("<QQ", raw.ljust(16, b"\0"))[:max(1, len(raw) + 7 >> 3)])
+    at = R.m.libc.malloc_(len(raw))
+    R.m.write(at, raw)
+    R.send(obj, setter, at, full=True)                    # (full: with the types, which an Intel program is called by)
+    R.m.libc.free_(at)
+
+
+def _result_room(R: Runtime) -> int:
+    if "kvc-result" not in R.data_cells:
+        R.data_cells["kvc-result"] = R.m.alloc_data(512)
+    return R.data_cells["kvc-result"]
+
+
 def _kvc_get(R: Runtime, obj: int, key: str) -> int:
+    """(A getter that returns a large structure writes it where x8 points: never to where that happened to be.)"""
+    before = R.m.x(8)
+    R.m.set_x(8, _result_room(R))
+    try:
+        return _kvc_value(R, obj, key)
+    finally:
+        R.m.set_x(8, before)
+
+
+def _kvc_value(R: Runtime, obj: int, key: str) -> int:
     if not obj or not key:
         return 0
     c = R.class_of(obj)
@@ -1974,6 +2048,8 @@ def _kvc_get(R: Runtime, obj: int, key: str) -> int:
                 if t in ("d", "f"):
                     return box_scalar(R, t, 0, R.send(obj, sel, float_result=True))
                 return box_scalar(R, t, R.send(obj, sel))
+            if t and t[0] == "{":
+                return _get_struct(R, obj, sel, t)
             value = R.send(obj, sel)
             return new_number(R, value, "q") if 0 < value < 4096 else value      # (no address: a number after all)
     k = c
@@ -2001,6 +2077,9 @@ def _kvc_set_scalar(R: Runtime, obj: int, key: str, value: int) -> bool:
         own = R.lookup(c, setter)
         if not types and (own is None or own[0] != "guest"):
             t = _host_type(R, c, setter)
+        if t and t[0] == "{" and value and R.is_kind(value, "NSValue") and not R.is_kind(value, "NSNumber"):
+            _set_struct(R, obj, setter, t, value)
+            return True
         if not _is_scalar(t):
             return False
         if t == "f":

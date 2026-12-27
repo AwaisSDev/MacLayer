@@ -21,6 +21,7 @@ build Types Types
 build Queues Queues
 build Garbage Garbage
 build ErrorCodes ErrorCodes "Network"
+build Sockets Sockets "Network"
 build Crypto Crypto "CryptoKit Network"
 build Systems Systems "UniformTypeIdentifiers"
 mkdir -p Sketch.app/Contents/MacOS

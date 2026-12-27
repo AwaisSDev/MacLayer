@@ -54,6 +54,9 @@ extension NWParameters {
     fileprivate var security: NWProtocolTLS.Options? {
         return defaultProtocolStack.applicationProtocols.lazy.compactMap { $0 as? NWProtocolTLS.Options }.first
     }
+    fileprivate var webSocket: NWProtocolWebSocket.Options? {
+        return defaultProtocolStack.applicationProtocols.lazy.compactMap { $0 as? NWProtocolWebSocket.Options }.first
+    }
 }
 
 public final class NWConnection: CustomDebugStringConvertible, @unchecked Sendable {
@@ -69,12 +72,12 @@ public final class NWConnection: CustomDebugStringConvertible, @unchecked Sendab
         case contentProcessed((_ error: NWError?) -> Void)
         case idempotent
     }
-    public final class ContentContext: Sendable {
-        public let identifier: String
-        public let expirationMilliseconds: UInt64
-        public let relativePriority: Double
-        public let isFinal: Bool
-        public let antecedent: ContentContext?
+    public class ContentContext: @unchecked Sendable {
+        public final let identifier: String
+        public final let expirationMilliseconds: UInt64
+        public final let relativePriority: Double
+        public final let isFinal: Bool
+        public final let antecedent: ContentContext?
         public let protocolMetadata: [NWProtocolMetadata]
         public init(identifier: String, expiration: UInt64 = 0, priority: Double = 0.5, isFinal: Bool = false, antecedent: ContentContext? = nil,
                     metadata: [NWProtocolMetadata]? = []) {
@@ -85,7 +88,9 @@ public final class NWConnection: CustomDebugStringConvertible, @unchecked Sendab
             self.antecedent = antecedent
             protocolMetadata = metadata ?? []
         }
-        public func protocolMetadata(definition: NWProtocolDefinition) -> NWProtocolMetadata? { return nil }
+        public final func protocolMetadata(definition: NWProtocolDefinition) -> NWProtocolMetadata? {
+            return protocolMetadata.first { $0.definition == definition }
+        }
         public static let defaultMessage = ContentContext(identifier: "Default message")
         public static let finalMessage = ContentContext(identifier: "Final message", isFinal: true)
         public static let defaultStream = ContentContext(identifier: "Default stream", isFinal: true)
@@ -114,11 +119,13 @@ public final class NWConnection: CustomDebugStringConvertible, @unchecked Sendab
     private var writers: [Int: (NWError?) -> Void] = [:]
     private var waiting: [() -> Void] = []                       // sends before the connection is there
     private var number = 0
+    private var web: WebSocket?, frames: [(Data, ContentContext)] = []
 
     public init(to endpoint: NWEndpoint, using parameters: NWParameters) {
         self.endpoint = endpoint
         self.parameters = parameters
         socket = 0
+        web = parameters.webSocket.map { WebSocket($0, isClient: true) }
     }
     public convenience init(host: NWEndpoint.Host, port: NWEndpoint.Port, using parameters: NWParameters) {
         self.init(to: .hostPort(host: host, port: port), using: parameters)
@@ -128,6 +135,7 @@ public final class NWConnection: CustomDebugStringConvertible, @unchecked Sendab
         self.endpoint = endpoint
         self.parameters = parameters
         socket = accepted
+        web = parameters.webSocket.map { WebSocket($0, isClient: false) }
     }
     deinit { if socket != 0 { _ = call(.close, socket) } }
 
@@ -166,37 +174,92 @@ public final class NWConnection: CustomDebugStringConvertible, @unchecked Sendab
         switch Event(rawValue: kind) {
         case .ready?:
             path = NWPath(status: .satisfied, local: NWEndpoint.from(String(decoding: data, as: UTF8.self)), remote: endpoint)
-            become(.ready)
-            pathUpdateHandler?(path)
-            viabilityUpdateHandler?(true)
-            let ready = waiting
-            waiting = []
-            for send in ready { send() }
+            if let web = web { take(web.start(endpoint)) } else { opened() }
         case .data?:
+            if let web = web { return take(web.feed(data)) }
             if parameters.isDatagram { messages.append(data) } else { arrived.append(data) }
             answer()
         case .end?:
+            if let web = web, !ended {
+                guard web.isOpen else { return fail(.posix(.ECONNABORTED)) }
+                web.lost(.posix(.ECONNABORTED))
+                failure = .posix(.ENODATA)                                            // (a web socket ends with a message that says so)
+            }
             ended = true
             answer()
-        case .failed?:
-            let failed = error(count, number)
-            failure = failed
-            ended = true
-            answer()
-            let lost = writers.values
-            writers = [:]
-            waiting = []
-            for writer in lost { writer(failed) }
-            become(.failed(failed))
+        case .failed?: fail(error(count, number))
         case .sent?: writers.removeValue(forKey: number)?(count == 0 ? nil : error(0, count))
         case .waiting?: become(.waiting(error(count, number)))
         default: break
         }
     }
 
+    private func opened() {
+        become(.ready)
+        pathUpdateHandler?(path)
+        viabilityUpdateHandler?(true)
+        let ready = waiting
+        waiting = []
+        for send in ready { send() }
+    }
+    private func fail(_ error: NWError) {
+        failure = error
+        ended = true
+        answer()
+        let lost = writers.values
+        writers = [:]
+        waiting = []
+        web?.lost(error)
+        for writer in lost { writer(error) }
+        become(.failed(error))
+    }
+
+    /// Does what the web socket says.
+    private func take(_ steps: [WebSocket.Step]) {
+        for step in steps {
+            switch step {
+            case .send(let bytes):
+                number += 1
+                _ = call(.send, socket, bytes, number: number)
+            case .open: opened()
+            case .message(let data, let metadata):
+                frames.append((data, ContentContext(identifier: "WebSocket", metadata: [metadata])))
+                answer()
+            case .ask(let protocols, let headers):
+                guard let (queue, handler) = web?.options.asks else { break }
+                queue.async { [weak self] in
+                    let response = handler(protocols, headers)
+                    self?.queue?.async {
+                        guard let self = self else { return }
+                        self.lock.lock()
+                        defer { self.lock.unlock() }
+                        if let web = self.web, self.state != .cancelled { self.take(web.decided(response)) }
+                    }
+                }
+            case .ended:
+                failure = .posix(.ENODATA)
+                ended = true
+                answer()
+                _ = call(.finish, socket)
+            case .failed(let error):
+                fail(error)
+                _ = call(.finish, socket)
+            }
+        }
+    }
+
     /// Gives those who wait for data what there is.
     private func answer() {
         while let reader = readers.first {
+            if !frames.isEmpty {
+                var (data, context) = frames.removeFirst()
+                let rest = Data(data.dropFirst(reader.most))
+                data = Data(data.prefix(reader.most))
+                if !rest.isEmpty { frames.insert((rest, context), at: 0) }
+                readers.removeFirst()
+                give(reader, data, context, rest.isEmpty, nil)
+                continue
+            }
             var out: (Data?, Bool)?
             if parameters.isDatagram {
                 if !messages.isEmpty { out = (messages.removeFirst().prefix(reader.most), true) }
@@ -253,6 +316,14 @@ public final class NWConnection: CustomDebugStringConvertible, @unchecked Sendab
             number += 1
             let id = number
             writers[id] = done
+            var content = content
+            if let web = web {
+                content = web.sent(content, contentContext.protocolMetadata.lazy.compactMap { $0 as? NWProtocolWebSocket.Metadata }.first, isComplete: isComplete)
+                if content == nil {
+                    writers.removeValue(forKey: id)
+                    return done(.posix(.ENOTCONN))
+                }
+            }
             if let content = content, !content.isEmpty || parameters.isDatagram {
                 _ = call(.send, socket, content, number: id)
             } else {
@@ -262,6 +333,10 @@ public final class NWConnection: CustomDebugStringConvertible, @unchecked Sendab
             if contentContext.isFinal, isComplete { _ = call(.finish, socket) }
         }
         if state == .ready { now() } else { waiting.append(now) }
+    }
+
+    public func send(discontiguousContent: DispatchData, contentContext: ContentContext = .defaultMessage, isComplete: Bool = true, completion: SendCompletion) {
+        send(content: Data(discontiguousContent), contentContext: contentContext, isComplete: isComplete, completion: completion)
     }
 
     public func batch(_ block: () -> Void) { block() }
@@ -276,6 +351,7 @@ public final class NWConnection: CustomDebugStringConvertible, @unchecked Sendab
         let unsent = writers.values
         writers = [:]
         waiting = []
+        web?.lost(.posix(.ECANCELED))
         for reader in lost { give(reader, nil, nil, false, .posix(.ECANCELED)) }
         for writer in unsent { writer(.posix(.ECANCELED)) }
         become(.cancelled)
@@ -284,12 +360,18 @@ public final class NWConnection: CustomDebugStringConvertible, @unchecked Sendab
     public func forceCancel() { cancel() }
     public func cancelCurrentEndpoint() { cancel() }
     public func restart() {}
-    public func metadata(definition: NWProtocolDefinition) -> NWProtocolMetadata? { return nil }
+    public func metadata(definition: NWProtocolDefinition) -> NWProtocolMetadata? {
+        guard definition == NWProtocolWebSocket.definition, let web = web, web.isOpen else { return nil }
+        let metadata = NWProtocolWebSocket.Metadata(opcode: .binary)
+        (metadata.selectedSubprotocol, metadata.additionalServerHeaders) = (web.chosen, web.headers)
+        return metadata
+    }
     public var debugDescription: String { return "[NWConnection to \(endpoint)]" }
 }
 
 open class NWProtocolMetadata: @unchecked Sendable {
-    internal init() {}
+    internal let definition: NWProtocolDefinition
+    internal init(_ definition: NWProtocolDefinition) { self.definition = definition }
 }
 
 public final class NWListener: CustomDebugStringConvertible, @unchecked Sendable {

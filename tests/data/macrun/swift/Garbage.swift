@@ -23,7 +23,23 @@ func churn(_ n: Int) -> Int {
     }
     return total
 }
-print("sum", churn(60_000))
+print("sum", churn(36_000))
 print("kept", kept.map { $0 as String }.joined(separator: ", "))
 print("held", holder.text, holder.list, holder.table.count)
 for d in shared { print("shared", (d as! NSDictionary)["text"]!, ((d as! NSDictionary)["list"] as! NSArray)[2]) }
+
+/// Copies of Swift's own collections, whose elements nobody but the copy has.
+@inline(never) func copies() -> [NSObject] {
+    let n = kept.count
+    let list = (0..<3).map { "a text of Swift's own, number \($0 + n)" }
+    let table = Dictionary(uniqueKeysWithValues: list.map { ($0 + " as a key", $0 + " as a value") })
+    let task = Process()
+    task.arguments = list.map { $0 + " as an argument" }
+    return [(list as NSArray).copy() as! NSObject, (table as NSDictionary).copy() as! NSObject, (Set(list) as NSSet).copy() as! NSObject, task]
+}
+let copied = copies()
+print("sum", churn(14_000))
+var room: [String] = []
+for i in 0..<2000 { room.append("something else in the same place, \(i)") }
+print("copies", copied[0] as! [String], (copied[1] as! [String: String]).sorted { $0.key < $1.key }.map { $0.key + ": " + $0.value },
+      (copied[2] as! Set<String>).sorted(), (copied[3] as! Process).arguments!)

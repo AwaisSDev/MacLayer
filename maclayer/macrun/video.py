@@ -8,7 +8,8 @@ from .dispatch import later
 from .foundation import fill_error, from_python, new_array, new_string
 from .foundation_extras import SCALARS_OF
 from .foundation_collections import _cls_new, _new
-from .objc import KNOWN_STRING_CONSTANTS, Runtime, call_block, host_class
+from .libsystem import libc
+from .objc import KNOWN_STRING_CONSTANTS, Runtime, _R, call_block, host_class
 from .pixelbuffers import Time, give_time
 
 for _name, _super in (("AVAsset", "NSObject"), ("AVURLAsset", "AVAsset"), ("AVComposition", "AVAsset"), ("AVMutableComposition", "AVComposition"),
@@ -85,8 +86,14 @@ SCALARS_OF.update({(c, name): t for c, names in {
     "AVPlayer": {"status": "q", "timeControlStatus": "q", "rate": "f"}, "AVPlayerLooper": {"status": "q", "loopCount": "q"},
     "AVPlayerItem": {"status": "q", "playbackLikelyToKeepUp": "B", "isPlaybackLikelyToKeepUp": "B", "isPlaybackBufferEmpty": "B",
                      "isPlaybackBufferFull": "B"},
-    "AVPlayerLayer": {"isReadyForDisplay": "B", "readyForDisplay": "B"},
+    "AVPlayerLayer": {"isReadyForDisplay": "B", "readyForDisplay": "B", "videoRect": "{{dd}{dd}}"}, "AVPlayerView": {"videoBounds": "{{dd}{dd}}"},
 }.items() for name, t in names.items()})
+
+
+SCALARS_OF.update({(c, name): "{CMTime=qiIq}" for c, names in {
+    "AVAsset": "duration", "AVPlayer": "currentTime", "AVPlayerItem": "duration currentTime forwardPlaybackEndTime reversePlaybackEndTime",
+}.items() for name in names.split()})
+SCALARS_OF[("AVPlayerItem", "presentationSize")] = "{dd}"
 
 
 # ======================================================================= recordings
@@ -169,6 +176,13 @@ def _item_init(R, obj, sel):
     asset = R.send(R.host("AVURLAsset").addr, "URLAssetWithURL:options:", R.x(2), 0) if "URL" in sel else R.x(2)
     _bag(R, obj)["asset"] = (R.send(asset, "retain") if asset else 0, 0.0)
     R.ret(obj)
+
+
+@libc("$sSo12AVPlayerItemC12AVFoundationE5asset28automaticallyLoadedAssetKeysABSo7AVAssetC_SayAC22AVPartialAsyncPropertyCyAGGGtcfC")
+def _item_in_swift(L):
+    """AVPlayerItem(asset:automaticallyLoadedAssetKeys:)"""
+    R = _R(L)
+    L.ret(R.send(R.send(R.host("AVPlayerItem").addr, "alloc"), "initWithAsset:", L.arg(0)))
 
 
 kept("AVPlayerItem", status=0, asset="@", error="@", playbackLikelyToKeepUp=0, playbackBufferEmpty=1, playbackBufferFull=0, audioTimePitchAlgorithm="@",

@@ -142,7 +142,7 @@ class ObjectState(dict):
         self.reading.add(obj)
         try:
             if kind == "NSArray":
-                return [R.send(obj, "objectAtIndex:", i) for i in range(R.send(obj, "count"))]
+                return self._held(R.send(obj, "objectAtIndex:", i) for i in range(R.send(obj, "count")))
             from .foundation import py_value
 
             keys = []
@@ -152,13 +152,22 @@ class ObjectState(dict):
                 if not k:
                     break
                 keys.append(k)
+            self._held(keys)
             if kind == "NSSet":
                 return {py_value(R, k): k for k in keys}
-            return {py_value(R, k): (k, R.send(obj, "objectForKey:", k)) for k in keys}
+            return {py_value(R, k): (k, v) for k, v in zip(keys, self._held(R.send(obj, "objectForKey:", k) for k in keys))}
         except Exception:  # noqa: BLE001 - not readable that way: no state
             return None
         finally:
             self.reading.discard(obj)
+
+    def _held(self, objects) -> list:
+        """What a collection of the program's gave, which a copy made here may have longer than the collection."""
+        objects = list(objects)
+        if self.R.swift_retain:
+            for o in objects:
+                self.R.hold(o)
+        return objects
 
     def get(self, key, default=None):
         v = dict.get(self, key, _NOTHING)

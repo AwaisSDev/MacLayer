@@ -41,6 +41,12 @@
   not in a window does not get its keyboard. Raycast's forms have the keyboard in their first field now, and Escape leaves them.
 - Memory: the search for objects that nobody has any more could overlook what a window or view was given, when Python tidied up its own
   memory at that very moment. cmux ended because of it now and then, on Windows most of the time; any program could.
+- What a program's own collection contains (Swift's arrays are such) is kept as long as a copy of it exists. The arguments of a program
+  that is started could be gone before.
+- Structures by their property's name (`valueForKey:`, key paths, observing): `CMTime`, `CGRect`, ranges, transforms and any other, as
+  `NSValue`. Reading an `AVPlayerItem`'s `duration` that way wrote into memory that belonged to others.
+- Network: web sockets (`NWProtocolWebSocket`), as a client and as a server, with subprotocols, headers, pings and close codes.
+- Raycast 1.104, the last version 1, starts.
 - SwiftUI has `EllipticalGradient`.
 - Core Animation: filters and layers are found by their names in key paths (`filters.blur.inputRadius`). Raycast's Store opens.
 - The view of a controller counts as loaded once there is one, not while `loadView` is making it. Raycast's Create Snippet opens.

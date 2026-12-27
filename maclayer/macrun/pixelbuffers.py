@@ -8,7 +8,7 @@ from typing import Dict, List, NamedTuple
 
 from .corefoundation import _str
 from .foundation import new_array, new_string
-from .foundation_collections import new_dictionary
+from .foundation_collections import _cls_new, _new, new_dictionary
 from .libsystem import libc
 from .objc import Runtime, _R, data_provider, host_class
 
@@ -408,3 +408,16 @@ for _n, _text in (("kCVPixelBufferPixelFormatTypeKey", "PixelFormatType"), ("kCV
         R.m.put_u64(cell, new_string(R, text))
         return cell
     data_provider("_" + _n)(_provide)
+
+
+@_cls_new("NSValue", "valueWithCMTime:")
+def _value_with_time(R, cls, sel):
+    obj = R.alloc(R.host("NSValue"))
+    R.state[obj] = ("bytes", R.m.read(R.x(2), 24), "{CMTime=qiIq}")
+    R.ret(obj)
+
+
+@_new("NSValue", "CMTimeValue")
+def _time_of_value(R, obj, sel):
+    held = R.state.get(obj)
+    R.m.write(R.x(8), held[1] if isinstance(held, tuple) and len(held) == 3 and len(held[1]) == 24 else struct.pack("<qiIq", *Time()))

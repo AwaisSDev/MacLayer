@@ -75,7 +75,7 @@ OVERLAYS = [
     ("UniformTypeIdentifiers", ["overlays/UniformTypeIdentifiers/UTType.swift"],
      "/System/Library/Frameworks/UniformTypeIdentifiers.framework/Versions/A/UniformTypeIdentifiers", COMMON),
     # frameworks written in Swift alone
-    ("Network", ["overlays/Network/Path.swift", "overlays/Network/Endpoint.swift", "overlays/Network/Connection.swift"], "/System/Library/Frameworks/Network.framework/Versions/A/Network",
+    ("Network", ["overlays/Network/Path.swift", "overlays/Network/Endpoint.swift", "overlays/Network/WebSocket.swift", "overlays/Network/Connection.swift"], "/System/Library/Frameworks/Network.framework/Versions/A/Network",
      ["-I", str(SDK / "usr/include/Darwin"), "-I", str(SDK / "usr/include"),
       "-Xcc", "-DSWIFT_SDK_OVERLAY_DISPATCH_EPOCH=2"]),
     ("CryptoKit", sorted(f"overlays/CryptoKit/{f.name}" for f in (HERE / "overlays/CryptoKit").glob("*.swift")),

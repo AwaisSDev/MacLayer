@@ -317,7 +317,7 @@ public class NWProtocolUDP {
 }
 
 public final class NWParameters: CustomDebugStringConvertible {
-    public final class ProtocolStack {
+    public class ProtocolStack {
         public var applicationProtocols: [NWProtocolOptions] = []
         public var transportProtocol: NWProtocolOptions?
         public var internetProtocol: NWProtocolOptions?

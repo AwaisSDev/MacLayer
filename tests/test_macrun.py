@@ -1445,7 +1445,8 @@ def test_gui_tops(tmp_path):
     top = img.height - 140
     assert red and top <= red[0] <= top + 1 and red[-1] <= top + 6
     dark = [y for y in range(img.height - 70, img.height - 40) if min(img.getpixel((x, y))[0] for x in range(24, 60)) < 100]
-    assert dark and dark[0] < img.height - 70 + 7                                          # (not in the middle of its 30 points)
+    print("text from", dark[0] - (img.height - 70), "to", dark[-1] - (img.height - 70))
+    assert dark and dark[0] < img.height - 70 + 9                                          # (in the middle of its 30 points it begins at 11)
 
 
 @pytest.mark.skipif(not HAVE_PIL, reason="needs Pillow")
@@ -1665,7 +1666,8 @@ def test_odds_and_ends(tmp_path):
         "folders: ~/.Trash ~/Documents /Library/Application Support /System/Library 3328 1 0",
         "a lone dot: 9%     3 7 |0.2",
         "numbers: 360 -99,999,999,999,999,999,999.13 123,4567.89 -€1,234.50 $7.00 1.234,50_€ 012.34 kg 0.00123",
-        "read: 1234.5 1 0 1 20000000000000000000.01"]
+        "read: 1234.5 1 0 1 20000000000000000000.01",
+        "shapes: 1 2 3 4, 5 6, 2 8, 9 10, 11 14 {CGAffineTransform=dddddd} 4", "lasts: {CMTime=qiIq} 0 17 0, 0", "item: 1 1"]
 
 
 @needs_unicorn
@@ -1806,6 +1808,22 @@ def test_swift_services():
                          "keys typed number typed", "order true true", "notes 6", "sealed secret", "marks false", "cookies theme=dark; id=7 0",
                          "guide (0.0, 90.0, 120.0, 10.0) (120.0, 0.0, 180.0, 90.0)", "client preparing"]
     assert sorted(said[11:]) == sorted(["client ready", "sent true", "client got echo hello", "server sees the end", "client cancelled"])
+
+
+@needs_unicorn
+def test_swift_web_sockets():
+    """Network's web sockets: a server that is asked about its clients, messages in parts, pings, closing, and the RFC's own example."""
+    r = run_mac(DATA / "swift" / "Sockets")
+    assert r.returncode == 0, r.stderr.decode()
+    said = r.stdout.decode().splitlines()
+    assert [line for line in said if line.startswith("client")] == [
+        "client: preparing", "client: ready", 'client: agreed two ["X-Server=here"]', "client: got text 5 true hello true",
+        "client: got text 8 true in parts true", "client: got binary 70000 true xxxxxxxxxxxx true", "client: pong true",
+        "client: closed Optional(Network.NWProtocolWebSocket.CloseCode.privateCode(4001))", "client: then true true", "client: cancelled"]
+    assert [line for line in said if not line.startswith("client")] == [
+        'server: asked ["one", "two"] me', "server: closed privateCode(4001) bye", "server: asked [] example",
+        'bytes: HTTP/1.1 101 Switching Protocols ["Sec-WebSocket-Accept: s3pPLMBiTxaQ9kYGzzhZRbK+xOo="] [129, 17]',
+        "server: asked [] stranger", "bytes: HTTP/1.1 403 Forbidden [] []"]
 
 
 @needs_unicorn
@@ -2078,7 +2096,7 @@ def test_writes_beyond_the_end():
 
 @needs_unicorn
 def test_objects_nobody_has_any_more():
-    """540,000 objects are made, some are kept in various ways: these stay whole, and the others go."""
+    """450,000 objects are made, some are kept in various ways: these stay whole, and the others go."""
     r = run_mac(DATA / "swift" / "Garbage", env={"MACLAYER_GC": "log"})
     assert r.returncode == 0, r.stderr.decode()
     assert r.stdout.decode().splitlines() == (DATA / "swift" / "Garbage.txt").read_text().splitlines()

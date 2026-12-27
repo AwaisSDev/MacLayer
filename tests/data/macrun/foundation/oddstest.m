@@ -46,6 +46,37 @@ extern int snprintf(char *, size_t, const char *, ...);
 - (NSUInteger)count { return [store count]; }
 - (int)changes { return count; }
 @end
+/* structures by the names of properties */
+typedef struct CGPoint { double x, y; } PointS;
+typedef struct CGSize { double width, height; } SizeS;
+typedef struct CGRect { PointS origin; SizeS size; } RectS;
+typedef struct CGAffineTransform { double a, b, c, d, tx, ty; } AffineS;
+typedef struct _NSRange { NSUInteger location, length; } RangeS;
+typedef struct Own { int n; double d[3]; } OwnS;
+@interface Shaped : NSObject
+@property RectS frame;
+@property SizeS size;
+@property AffineS transform;
+@property RangeS span;
+@property OwnS own;
+@end
+@implementation Shaped @end
+@interface NSObject (Shapes)
+- (id)valueForKey:(NSString *)k;
+- (void)setValue:(id)v forKey:(NSString *)k;
+- (RectS)rectValue;
+- (SizeS)sizeValue;
+- (RangeS)rangeValue;
+- (const char *)objCType;
+- (void)getValue:(void *)p;
++ (id)valueWithBytes:(const void *)p objCType:(const char *)t;
++ (id)playerItemWithURL:(id)u;
++ (id)URLAssetWithURL:(id)u options:(id)o;
+- (id)asset;
++ (id)URLWithString:(NSString *)s;
+@end
+/* what Swift programs call: AVPlayerItem(asset:automaticallyLoadedAssetKeys:) */
+extern id new_item(id asset, const void *keys) __asm("_$sSo12AVPlayerItemC12AVFoundationE5asset28automaticallyLoadedAssetKeysABSo7AVAssetC_SayAC22AVPartialAsyncPropertyCyAGGGtcfC");
 static int made;
 @interface Counted : NSObject @end
 @implementation Counted
@@ -274,4 +305,21 @@ int main(void) { @autoreleasepool {
     BOOL low = [same getObjectValue:&value forString:@"$9" errorDescription:&wrong];
     printf("read: %g %d %d %d %s\n", [read doubleValue], none == nil, low, wrong != nil,
            [[[same numberFromString:@"$20000000000000000000.01"] description] UTF8String]);
+    Shaped *shape = [Shaped new], *twin = [Shaped new];
+    shape.frame = (RectS){ { 1, 2 }, { 3, 4 } }; shape.size = (SizeS){ 5, 6 }; shape.transform = (AffineS){ 1, 0, 0, 2, 7, 8 };
+    shape.span = (RangeS){ 9, 10 }; shape.own = (OwnS){ 11, { 12, 13, 14 } };
+    for (NSString *key in [NSArray arrayWithObjects:(id[]){ @"frame", @"size", @"transform", @"span", @"own" } count:5])
+        [twin setValue:[shape valueForKey:key] forKey:key];
+    printf("shapes: %g %g %g %g, %g %g, %g %g, %lu %lu, %d %g", twin.frame.origin.x, twin.frame.origin.y, twin.frame.size.width, twin.frame.size.height,
+           twin.size.width, twin.size.height, twin.transform.d, twin.transform.ty, (unsigned long)twin.span.location, (unsigned long)twin.span.length,
+           twin.own.n, twin.own.d[2]);
+    printf(" %s %g\n", [[shape valueForKey:@"transform"] objCType], [[shape valueForKey:@"frame"] rectValue].size.height);
+    id film = [objc_getClass("AVPlayerItem") playerItemWithURL:[objc_getClass("NSURL") URLWithString:@"https://example.com/a.mp4"]];
+    struct { long long value; int scale; unsigned flags; long long epoch; } lasts = { 1, 1, 1, 1 };
+    id duration = [film valueForKey:@"duration"];
+    [duration getValue:&lasts];
+    printf("lasts: %s %lld %u %lld, %g\n", [duration objCType], lasts.value, lasts.flags, lasts.epoch, [[film valueForKey:@"presentationSize"] sizeValue].width);
+    id asset = [objc_getClass("AVURLAsset") URLAssetWithURL:[objc_getClass("NSURL") URLWithString:@"https://example.com/a.mp4"] options:nil];
+    id item = new_item(asset, 0);
+    printf("item: %d %d\n", [(NSObject *)item isKindOfClass:objc_getClass("AVPlayerItem")], [item asset] == asset);
 } return 0; }
