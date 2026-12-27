@@ -2,14 +2,17 @@
 
     python tests/real_apps.py out [app...]
 
-The apps are downloaded from where Homebrew's catalogue says their makers publish them (cask:<name>). Nothing of them is kept in this
+The apps are downloaded from where Homebrew's catalogue says their makers publish them (cask:<name>), older versions from the makers' own servers. Nothing of them is kept in this
 repository. (On Linux: MACLAYER_GUI=image, off-screen.) For each app: does it start, does it open a window (or an item in the menu bar), does it quit without an error?"""
 
+import hashlib
 import os
 import re
 import subprocess
 import sys
+import tempfile
 import time
+import urllib.request
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
@@ -25,6 +28,8 @@ APPS = {
     "alt-tab": "wait:3000;", "pearcleaner": "wait:4000;", "jordanbaird-ice": "status:;wait:1500;menu:Permissions;wait:3000;", "stats": "wait:3000;",
     "hiddenbar": "wait:3000;", "linearmouse": "wait:3000;", "monitorcontrol": "wait:3000;", "the-unarchiver": "", "latest": "wait:8000;",
     "swiftbar": "answer:{plugins};wait:8000;",              # (asks for its folder of plugins while it starts; ours has one)
+    # (through the five pages of its first start into the launcher, where it reckons)
+    "raycast-1.50": "wait:56000;" + "key:return;wait:7000;" * 5 + "keys:12*7;wait:12000;",
 }
 
 
@@ -41,8 +46,10 @@ echo "Pears $((6*7))"
 echo "---"
 echo "A line of its menu"
 """
-REAL_TIME = {"alt-tab", "swiftbar"}                      # wait for what others do, also off-screen
-SHOWN = {"swiftbar": "status item title='Pears 42'"}     # what has to be there at the end
+# versions the catalogue no longer has: where the maker publishes them, and the file's SHA-256
+SOURCES = {"raycast-1.50": ("https://releases.raycast.com/releases/1.50.0/download?build=arm", "a6fb8f2e097768b74b5ddf9e9f9c127b1fdfa980993a20c0d3b593a2e3fa0534")}
+REAL_TIME = {"alt-tab", "swiftbar", "raycast-1.50"}                      # wait for what others do, also off-screen
+SHOWN = {"swiftbar": "status item title='Pears 42'", "raycast-1.50": "'Eighty-Four'"}     # what has to be there at the end
 
 
 ANSWERS = {"iterm2": "42", "cmux": "PONG"}              # what is typed there has to put into a file
@@ -50,6 +57,21 @@ ANSWERS = {"iterm2": "42", "cmux": "PONG"}              # what is typed there ha
 
 def proof(name: str) -> Path:
     return Path.home() / f"maclayer-{name}.txt"
+
+
+def source(name: str) -> str:
+    """What maclayer is to run: the app's name in the catalogue, or the file, downloaded."""
+    if name not in SOURCES:
+        return f"cask:{name}"
+    url, digest = SOURCES[name]
+    file = Path(tempfile.gettempdir()) / f"maclayer-{name}.dmg"
+    if not file.is_file():
+        with urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent": "maclayer"}), timeout=120) as answer:
+            data = answer.read()
+        if hashlib.sha256(data).hexdigest() != digest:
+            raise OSError(f"{url} is not the file it was")
+        file.write_bytes(data)
+    return str(file)
 
 
 def run(name: str, out: Path) -> dict:
@@ -62,16 +84,21 @@ def run(name: str, out: Path) -> dict:
         (out / "plugins" / "pears.10s.sh").write_text(PLUGIN, "utf-8", newline="\n")
         (out / "plugins" / "pears.10s.sh").chmod(0o755)
     if env.get("MACLAYER_GUI") == "image":                  # its seconds are not real ones, but full of frames to draw
-        env["MACLAYER_GUI_SCRIPT"] = re.sub(r"wait:(\d+)", lambda m: f"wait:{min(int(m[1]), 3000)}", env["MACLAYER_GUI_SCRIPT"])
+        env["MACLAYER_GUI_SCRIPT"] = re.sub(r"wait:(\d+)", lambda m: f"wait:{min(int(m[1]), 3000)}", env["MACLAYER_GUI_SCRIPT"]) \
+            if name not in SOURCES else env["MACLAYER_GUI_SCRIPT"]
         if name in REAL_TIME:
             env.update(MACLAYER_GUI_REALTIME="1", MACLAYER_GUI_TIMEOUT="400")
+    try:
+        what = source(name)
+    except OSError as e:
+        return {"name": name, "code": "none", "windows": 0, "items": 0, "missing": [], "seconds": 0, "error": f"not downloaded: {e}"[:200], "ok": False}
     start = time.monotonic()
     log = out / f"{name}.log"
     if log.exists():
         log = out / f"{name}-{len(list(out.glob(name + '*.log'))) + 1}.log"
     with open(log, "wb") as f:
         try:
-            code = subprocess.run([sys.executable, "-m", "maclayer", "run", f"cask:{name}"], stdout=f, stderr=subprocess.STDOUT,
+            code = subprocess.run([sys.executable, "-m", "maclayer", "run", what], stdout=f, stderr=subprocess.STDOUT,
                                   stdin=subprocess.DEVNULL, env=env, cwd=out, timeout=float(os.environ.get("APP_TIMEOUT", "420"))).returncode
         except subprocess.TimeoutExpired:
             code = "too slow"

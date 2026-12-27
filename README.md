@@ -163,6 +163,7 @@ opened (on Linux, off-screen: see the note below):
 | [TextMate](https://macromates.com) | opens source files with its own bundles: colours, line numbers, folding; prints them; changes the font |
 | [Skim](https://skim-app.sourceforge.io) | reads PDFs, thumbnails, notes; prints |
 | [Vienna](https://www.vienna-rss.com) | subscribes to feeds, shows and prints articles |
+| [Raycast](https://www.raycast.com) 1 (1.50 and 1.104, from its maker's server; not version 2) | its first start, launcher, search, calculator, clipboard history, snippets, emoji, file search, Store and settings, with the keyboard |
 | [Quicksilver](https://qsapp.com) | its setup assistant, its global key, searching |
 | [Hammerspoon](https://www.hammerspoon.org) | runs Lua scripts and global hot keys |
 | [Hex Fiend](https://hexfiend.com) | edits and saves files, binary templates |
