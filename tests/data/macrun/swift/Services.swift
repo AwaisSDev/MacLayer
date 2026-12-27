@@ -97,7 +97,10 @@ func network() async {
       guard state == .ready, let port = listener.port else { return }
       let c = NWConnection(host: "127.0.0.1", port: port, using: .tcp)
       held.append(c)
-      c.stateUpdateHandler = { print("client", $0) }
+      c.stateUpdateHandler = { state in
+        print("client", state)
+        if state == .cancelled { done.resume() }            // (the program ends with that)
+      }
       c.start(queue: queue)
       c.send(content: Data("hello".utf8), completion: .contentProcessed { print("sent", $0 == nil) })
       c.receive(minimumIncompleteLength: 10, maximumLength: 100) { data, _, _, _ in
@@ -106,7 +109,6 @@ func network() async {
         queue.asyncAfter(deadline: .now() + 0.3) {
           c.cancel()
           listener.cancel()
-          done.resume()
         }
       }
     }

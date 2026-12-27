@@ -6,7 +6,7 @@ import pytest
 
 pytest.importorskip("PIL")
 from maclayer.macrun.fonts import Face                                                # noqa: E402
-from maclayer.macrun.gui import fontchoice                                            # noqa: E402
+from maclayer.macrun.gui import emoji, fontchoice                                            # noqa: E402
 from maclayer.macrun.gui.image import _font, _parts, _path                            # noqa: E402
 
 
@@ -24,6 +24,32 @@ def test_texts_are_cut_only_where_a_character_is_missing():
         parts = _parts(text, font)
         assert "".join(p for p, _f in parts) == text
     assert fontchoice.pieces("\u2325", None) == [("\u2325", -1)]
+
+
+WAVE, FAMILY, FLAG = "\U0001F44B\U0001F3FD", "\U0001F468\u200d\U0001F469\u200d\U0001F467", "\U0001F1E9\U0001F1EA"
+
+
+def test_what_is_an_emoji():
+    whole = [WAVE, FAMILY, FLAG, "\u2764\ufe0f", "\U0001F602", "1\ufe0f\u20e3", "\u270d\U0001F3FD", "\U0001F3F3\ufe0f\u200d\U0001F308"]
+    assert [m.group() for m in emoji._EMOJI.finditer("a" + "b".join(whole))] == whole
+    assert not emoji._EMOJI.search("\u2764 \u2318\u2325 \u2122 \u23fb \u2600\ufe0e \u231a\ufe0e 1# \U0001F1E9 \u65e5\u672c \ue000")
+
+
+@pytest.mark.skipif(emoji._font() is None, reason="no emoji font")
+def test_emoji_are_pictures_in_the_text():
+    from PIL import Image, ImageDraw
+
+    from maclayer.macrun.gui.image import PilPainter
+
+    face = "\U0001F602"
+    assert emoji.cut(f"a {face}b") == [("a ", False), (face, True), ("b", False)]
+    adv = [5.0] * 4
+    emoji.widths("a\u2764\ufe0fb", adv, lambda i: 20.0)
+    assert adv == [5.0, 25.0, 0.0, 5.0]                                    # (one letter, as wide as in Apple's font)
+    img = Image.new("RGB", (80, 60), (255, 255, 255))
+    PilPainter(ImageDraw.Draw(img, "RGBA"), 0, 0).text_on(10, 45, face, 32, False, (0, 0, 0, 1))
+    r, g, b = img.getpixel((30, 28 if os.name != "nt" else 25))[:3]
+    assert r > 180 and g > 120 and b < 140, (r, g, b)                      # (yellow, though the text is black)
 
 
 @pytest.mark.skipif(os.name != "nt", reason="Windows' fonts")

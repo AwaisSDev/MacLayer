@@ -20,12 +20,12 @@ import sys
 import time
 import zlib
 from contextlib import contextmanager
-from typing import Callable, Dict, List, Optional
+from typing import Callable, Dict, List, Optional, Tuple
 
 from ..exceptions import guarded
 from ..graphics import outline
 from ..shades import DARK, LIGHT, is_dark, under
-from . import Backend, fontchoice, others
+from . import Backend, emoji, fontchoice, others
 from .draw import Shapes, pixels
 
 user32 = ctypes.WinDLL("user32", use_last_error=True)
@@ -418,6 +418,15 @@ class GdiPainter(Shapes):
 
     def text_on(self, x, baseline, s, size, bold, color):
         """Text standing on a baseline, whatever the font's ascent."""
+        cut = emoji.cut(s)
+        if len(cut) > 1 or cut[0][1]:
+            for part, is_one in cut:
+                if is_one:
+                    x += emoji.draw(self, x, baseline, part, size, color[3] if len(color) > 3 else 1.0)
+                else:
+                    self.text_on(x, baseline, part, size, bold, color)
+                    x += _extent(self.hdc, part, (size, bold))[0]
+            return
         gdi32.SetBkMode(self.hdc, TRANSPARENT)
         gdi32.SetTextColor(self.hdc, _rgb(color))
         before = gdi32.SetTextAlign(self.hdc, 24)                   # TA_BASELINE
@@ -505,6 +514,17 @@ def _parts(s: str, size: float, face) -> list:
     file, scale = fontchoice.file_on_windows(face)
     found = fontchoice.pieces(s, fontchoice._find(file))
     return [(part, font if which < 0 else _other_font(which, int(round(size * scale)))) for part, which in found]
+
+
+def _extent(hdc, s: str, font) -> Tuple[int, int]:
+    """How wide and high a piece of text is; its fonts stay chosen."""
+    wide = high = 0
+    for part, f in _parts(s, *font):
+        sz = W.SIZE()
+        gdi32.SelectObject(hdc, f)
+        gdi32.GetTextExtentPoint32W(hdc, part, len(part.encode("utf-16-le")) // 2, ctypes.byref(sz))
+        wide, high = wide + sz.cx, high or sz.cy
+    return wide, high
 
 
 @functools.lru_cache(maxsize=256)
@@ -1786,12 +1806,10 @@ class Win32Backend(Backend):
             w = h = 0
             for line in (text or " ").split("\n"):
                 wide = high = 0
-                for part, f in _parts(line or " ", *font):
-                    sz = W.SIZE()
-                    gdi32.SelectObject(hdc, f)
-                    gdi32.GetTextExtentPoint32W(hdc, part, len(part.encode("utf-16-le")) // 2, ctypes.byref(sz))
-                    wide, high = wide + sz.cx, high or sz.cy
-                w, h = max(w, wide), h + high
+                for part, is_one in emoji.cut(line or " "):
+                    cx, cy = (font[0] * emoji.WIDE, 0) if is_one else _extent(hdc, part, font)
+                    wide, high = wide + cx, high or cy
+                w, h = max(w, wide), h + (high or _extent(hdc, " ", font)[1])
             return float(w), float(h)
         finally:
             gdi32.SelectObject(hdc, old)

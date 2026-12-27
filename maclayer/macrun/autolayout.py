@@ -302,7 +302,7 @@ def priority_of(v, kind: str, axis: str) -> float:
         return own
     if kind == "resist":
         return 750.0
-    return 750.0 if axis == "v" and v.kind != "view" or v.kind == "switch" else 251.0 if v.kind == "label" else 250.0      # (AppKit's defaults)
+    return 750.0 if axis == "v" and v.kind not in ("view", "image") or v.kind == "switch" else 251.0 if v.kind == "label" else 250.0      # (AppKit's defaults)
 
 
 @method("NSView", "contentHuggingPriorityForOrientation:", "contentCompressionResistancePriorityForOrientation:")
@@ -353,7 +353,8 @@ def _layout_now(R, obj, sel):
 
                 fill(R, each)
     else:
-        request_layout(R)
+        layout_loose(R, obj)
+        request_layout(R)                    # (and once more where it gets put)
 
 
 @method("NSView", "setNeedsLayout:")
@@ -479,6 +480,34 @@ def layout_alone(R: Runtime, obj: int) -> None:
     frame = view(R, obj).frame
     _solve(R, alone)
     view(R, obj).frame = frame
+
+
+def layout_loose(R: Runtime, obj: int) -> None:
+    """A layout pass of views that are in no window (yet): from the one that all the others are in."""
+    from .appkit import view
+
+    root = view(R, obj)
+    while root.superview:
+        root = view(R, root.superview)
+    busy = R.data_cells.setdefault("in_layout", set())
+    if root.obj in busy:                                 # asked for by a -layout or -updateConstraints
+        return layout_alone(R, root.obj)
+    busy.add(root.obj)
+    try:
+        for _ in range(3):
+            update_constraints(R, root)
+            R.data_cells["layout_dirty"] = False
+            if not root.translates:                      # (its constraints say how large it is)
+                size = allowed_size(R, root.obj, *root.frame[2:])
+                if size != tuple(root.frame[2:]):
+                    R.send(root.obj, "setFrameSize:", fargs=size)
+            layout_alone(R, root.obj)
+            R.data_cells["layout_dirty"] = False
+            _layout_pass(R, root)
+            if not R.data_cells["layout_dirty"]:
+                break
+    finally:
+        busy.discard(root.obj)
 
 
 def allowed_size(R: Runtime, obj: int, width: float, height: float) -> Tuple[float, float]:

@@ -62,6 +62,10 @@
   letters and small words. `CFStringTokenizer` cuts texts the same way.
 - For Swift programs: diffable data sources of collection views and tables, AppKit's attributes in `AttributedString`, measurements as texts
   (`formatted(.measurement(...))`), `Locale.measurementSystem`, `NSExpression(format:)`.
+- Emoji are in color, each as wide as on a Mac, with skin tones, families and flags where the system can put them together.
+- `layoutSubtreeIfNeeded` works for views that are in no window yet, and a collection view's item has its place when the program gets it
+  (programs choose text sizes by that).
+- A picture behind other views stretches with them: image views no longer insist on their own height.
 - SwiftUI: gradients in shapes with even-odd filling (edges, frames) fill no more than the shape. Views that clip do so at round corners too.
 - On Intel, ten methods of AVFoundation and others that have an `error:` in the end no longer end the program.
 - SwiftUI has `EllipticalGradient`.

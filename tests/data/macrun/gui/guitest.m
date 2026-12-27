@@ -14,6 +14,10 @@ static NSTextField *field(CGFloat y, NSString *text, id delegate) {
     return f;
 }
 
+@interface NSImageView : NSControl
+@property (strong) NSImage *image;
+@property NSUInteger imageScaling;
+@end
 // ---------------------------------------------------------------- fields: editing, focus, keys, bindings
 @interface Model : NSObject
 @property (copy) NSString *name;
@@ -1032,6 +1036,38 @@ static Member *person(NSString *first, NSString *last, BOOL member) {
     [c.widthAnchor constraintGreaterThanOrEqualToConstant:200].active = YES;               // (equal as far as there is room)
     [root layoutSubtreeIfNeeded];
     say(@"stack %g %g of %g", a.frame.size.width, c.frame.size.width, stack.frame.size.width);
+    /* the same without a window: a view of a given size, and one whose parts say how large it is */
+    NSView *loose = [[NSView alloc] initWithFrame:NSMakeRect(0, 0, 100, 80)], *in = [NSView new], *deep = [NSView new];
+    in.translatesAutoresizingMaskIntoConstraints = deep.translatesAutoresizingMaskIntoConstraints = NO;
+    [loose addSubview:in];
+    [in addSubview:deep];
+    [in.leadingAnchor constraintEqualToAnchor:loose.leadingAnchor constant:10].active = YES;
+    [in.trailingAnchor constraintEqualToAnchor:loose.trailingAnchor constant:-10].active = YES;
+    [in.topAnchor constraintEqualToAnchor:loose.topAnchor constant:5].active = YES;
+    [in.heightAnchor constraintEqualToAnchor:loose.heightAnchor multiplier:0.5].active = YES;
+    [deep.widthAnchor constraintEqualToAnchor:in.widthAnchor multiplier:0.5].active = YES;
+    [loose layoutSubtreeIfNeeded];
+    say(@"no window: %g,%g %gx%g, deep %g", in.frame.origin.x, in.frame.origin.y, in.frame.size.width, in.frame.size.height, deep.frame.size.width);
+    NSView *own = [NSView new], *part = [NSView new];
+    own.translatesAutoresizingMaskIntoConstraints = part.translatesAutoresizingMaskIntoConstraints = NO;
+    [own addSubview:part];
+    [part.widthAnchor constraintEqualToConstant:60].active = YES;
+    [part.leadingAnchor constraintEqualToAnchor:own.leadingAnchor constant:7].active = YES;
+    [own.trailingAnchor constraintEqualToAnchor:part.trailingAnchor constant:7].active = YES;
+    [part layoutSubtreeIfNeeded];
+    say(@"as large as its part: %g, at %g", own.frame.size.width, part.frame.origin.x);
+    /* a picture behind a label: it gets as large as the label, not the other way round */
+    NSView *tag = [NSView new];
+    NSImageView *back = [NSImageView new];
+    NSTextField *front = [NSTextField labelWithString:@"tag"];
+    back.image = [[NSImage alloc] initWithSize:NSMakeSize(4, 4)];
+    tag.translatesAutoresizingMaskIntoConstraints = back.translatesAutoresizingMaskIntoConstraints = front.translatesAutoresizingMaskIntoConstraints = NO;
+    [tag addSubview:back];
+    [tag addSubview:front];
+    [back.heightAnchor constraintEqualToAnchor:tag.heightAnchor multiplier:1].active = YES;
+    [front.heightAnchor constraintEqualToAnchor:tag.heightAnchor multiplier:1].active = YES;
+    [tag layoutSubtreeIfNeeded];
+    say(@"a picture behind: %d", back.frame.size.height == front.intrinsicContentSize.height && back.frame.size.height > 10);
 }
 - (void)about:(id)s { [self show:@"now"]; say(@"model %@ %d", [_people[0] full], [_people[0] member]); }
 @end
@@ -1863,8 +1899,12 @@ static int tiles;
 @implementation Reckoned { NSCollectionView *grid; NSScrollView *scroll; int asked; }
 - (NSInteger)collectionView:(NSCollectionView *)v numberOfItemsInSection:(NSInteger)s { return 3000; }
 - (NSCollectionViewItem *)collectionView:(NSCollectionView *)v itemForRepresentedObjectAtIndexPath:(NSIndexPath *)p {
-    asked++;
-    return [v makeItemWithIdentifier:@"tile" forIndexPath:p];
+    NSCollectionViewItem *i = [v makeItemWithIdentifier:@"tile" forIndexPath:p];
+    if (!asked++) {
+        NSRect f = i.view.frame, at = [v.collectionViewLayout layoutAttributesForItemAtIndexPath:p].frame;
+        say(@"has its place: %d", f.origin.x == at.origin.x && f.size.width == at.size.width && f.size.width > 0);
+    }
+    return i;
 }
 - (NSSize)collectionView:(NSCollectionView *)v layout:(NSCollectionViewLayout *)l sizeForItemAtIndexPath:(NSIndexPath *)p {
     double side = (v.frame.size.width - 30) / 4;                  /* (none, before there is a width) */
@@ -2390,10 +2430,6 @@ static int fields;
 @end
 @interface NSColor (Blue)
 + (NSColor *)blueColor;
-@end
-@interface NSImageView : NSControl
-@property (strong) NSImage *image;
-@property NSUInteger imageScaling;
 @end
 @interface NSImage (Caps)
 @property NSEdgeInsets capInsets;

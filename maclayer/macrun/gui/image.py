@@ -17,7 +17,7 @@ from typing import Callable, Optional
 from ..exceptions import guarded
 from ..graphics import outline
 from ..shades import grey, under
-from . import Backend, fontchoice
+from . import Backend, emoji, fontchoice
 from .draw import Shapes, pixels
 
 TITLE_BAR = 28
@@ -78,6 +78,10 @@ def _parts(s: str, font):
     if fontchoice.plain(s):
         return [(s, font)]
     return [(part, font if which < 0 else _other(which, font.size)) for part, which in fontchoice.pieces(s, _path(font))]
+
+
+def _length(s: str, font) -> float:
+    return sum(float(of.getlength(part)) for part, of in _parts(s, font))
 
 
 def _path(font) -> Optional[str]:
@@ -287,6 +291,15 @@ class PilPainter(Shapes):
 
     def text_on(self, x, baseline, s, size, bold, color):
         """Text standing on a baseline, whatever the font's ascent."""
+        cut = emoji.cut(s)
+        if len(cut) > 1 or cut[0][1]:
+            for part, is_one in cut:
+                if is_one:
+                    x += emoji.draw(self, x, baseline, part, size, _rgba(color)[3] / 255)
+                else:
+                    PilPainter.text_on(self, x, baseline, part, size, bold, color)
+                    x += _length(part, _font(size, bold))
+            return
         for part, font in _parts(s, _font(size, bold)):
             self.d.text((self.ox + x, self.oy + baseline), part, fill=_rgba(color), font=font, anchor="ls")
             x += font.getlength(part)
@@ -361,7 +374,8 @@ class ImageBackend(Backend):
 
     def measure_text(self, text, font):
         f, lines = _font(font[0], font[1]), (text or " ").split("\n")
-        return max(sum(float(of.getlength(part)) for part, of in _parts(line, f)) for line in lines), len(lines) * font[0] * 1.25
+        return max(sum(font[0] * emoji.WIDE if one else _length(part, f) for part, one in emoji.cut(line)) for line in lines), \
+            len(lines) * font[0] * 1.25
 
     # ---------------------------------------------------------------- loop (virtual time)
     def waits(self) -> bool:

@@ -960,6 +960,9 @@ def test_gui_bindings():
         "stack 100 110 220",
         "stack 155 165",
         "stack 110 200 of 320",
+        "no window: 10,35 80x40, deep 40",
+        "as large as its part: 74, at 7",
+        "a picture behind: 1",
         "now: rows 2 selected 1 name 'BobBo' () whole 'Yo, Bob' check 1 1",
         "model Zed, Ann 1",
         "now: rows 2 selected 1 name 'BobBo' () whole 'Yo, BobBo' check 1 1",
@@ -1410,9 +1413,10 @@ def test_gui_collection_view():
 @pytest.mark.skipif(not HAVE_PIL, reason="needs Pillow")
 def test_gui_collection_view_reckoned(tmp_path):
     """Cells whose size a program reckons from the width of the view, which has none at first: it is as wide as there is room when the
-    program is asked, and cells without a size are not made, all three thousand at one place."""
+    program is asked, and cells without a size are not made, all three thousand at one place. An item has its place already when the program gets it."""
     assert gui_test("reckoned", f"wait:200;click:Narrow;shot:{tmp_path / 'narrow.png'};click:Say;wait:50") == [
-        "without room: 0 asked for", "wide: the sixth 100,100 90x90, few asked for: 1", "narrow: the sixth 60,60 50x50, few asked for: 1"]
+        "without room: 0 asked for", "has its place: 1", "wide: the sixth 100,100 90x90, few asked for: 1",
+        "has its place: 1", "narrow: the sixth 60,60 50x50, few asked for: 1"]
 
 
 @pytest.mark.skipif(not HAVE_PIL, reason="needs Pillow")

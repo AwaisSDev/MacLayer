@@ -340,6 +340,7 @@ class Layout:
                 adv += [w + st.kern if w else w for w in map(st.advances.__getitem__, text[s:e])]
             else:
                 adv += map(st.advances.__getitem__, text[s:e])
+        self._emoji(text, adv, pieces)
         inner = self.width - 2 * self.padding
         if style.tail > 0:
             inner = min(inner, style.tail)
@@ -355,6 +356,13 @@ class Layout:
             lines[-1].height += style.after
             y += style.after
         return Paragraph(b - a, lines, y, extra)
+
+    @staticmethod
+    def _emoji(text: str, adv: List[float], pieces) -> None:
+        if not text.isascii():
+            from .gui import emoji
+
+            emoji.widths(text, adv, lambda i: next((st.font[0] for s, e, st in pieces if s <= i < e and not st.attachment), 0))
 
     def _break(self, text: str, adv: List[float], style: ParagraphStyle, width: float) -> List[Line]:
         n = len(text)
@@ -467,6 +475,7 @@ class Layout:
             or [(0, 0, self.styles.get(self.typing, self.font))]
         adv = [st.attachment[1] if st.attachment and c == ATTACHMENT else st.advances[c] + (st.kern if st.advances[c] else 0.0)
                for s, e, st in pieces for c in text[s:e]]
+        self._emoji(text, adv, pieces)
         style, old = pieces[0][2].paragraph, par.lines[i]
         inner = self.width - 2 * self.padding
         inner = max(1.0, min(inner, style.tail) if style.tail > 0 else inner + style.tail)
@@ -715,8 +724,13 @@ class Layout:
         text, x = self.text.text[i:j], self.x_of(par, ln, i)
         size, face = st.font
         if st.kern:
-            for k, c in enumerate(text):
-                p.text_on(ox + self.x_of(par, ln, i + k), base, c, size, face, color)
+            from .gui import emoji
+
+            k = i
+            for part, is_one in emoji.cut(text):
+                for c in [part] if is_one else part:
+                    p.text_on(ox + self.x_of(par, ln, k), base, c, size, face, color)
+                    k += len(c)
             return
         if " " in text and len(text) > 1:
             from .appkit import gui

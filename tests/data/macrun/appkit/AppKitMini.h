@@ -158,6 +158,7 @@ int NSApplicationMain(int argc, const char **argv);
 @interface NSLayoutXAxisAnchor : NSLayoutAnchor @end
 @interface NSLayoutYAxisAnchor : NSLayoutAnchor @end
 @interface NSLayoutDimension : NSLayoutAnchor
+- (NSLayoutConstraint *)constraintEqualToAnchor:(NSLayoutDimension *)a multiplier:(CGFloat)m;
 - (NSLayoutConstraint *)constraintEqualToConstant:(CGFloat)c;
 - (NSLayoutConstraint *)constraintGreaterThanOrEqualToConstant:(CGFloat)c;
 @end

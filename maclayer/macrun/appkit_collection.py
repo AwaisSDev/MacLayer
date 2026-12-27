@@ -43,6 +43,7 @@ class Collection:
         self.selectable = self.multiple = False
         self.empty = True
         self.dirty = self.prepared = False
+        self.asked = None                    # the attributes whose item the program is asked for
         self.busy = False
         self.drop: Optional[tuple] = None               # where something dragged would go: (index path, on or before)
         self.size = (0.0, 0.0)                          # the view's own, for which the layout was prepared
@@ -620,6 +621,11 @@ def make(R: Runtime, obj: int, kind: str, name: str, at: tuple) -> int:
             R.send(new, "view")              # (loaded: programs fill in its text field right away)
     if not kind:
         R.state[("item-of", new)] = (obj, at)
+    a = c.asked                              # (it has its place when the program gets it: some choose what fits)
+    if a is not None and a.path == at and a.kind == kind:
+        v = _view_for(R, new, a.category)
+        if v and tuple(view(R, v).frame) != a.frame:
+            R.send(v, "setFrame:", fargs=a.frame)
     return new
 
 
@@ -708,7 +714,11 @@ def fill(R: Runtime, obj: int) -> bool:
         for key, attributes in sorted(wanted.items(), key=lambda kv: _a(R, kv[1]).z):
             a, what = _a(R, attributes), c.shown.get(key)
             if what is None:
-                what = _ask_for(R, obj, a)
+                before, c.asked = c.asked, a
+                try:
+                    what = _ask_for(R, obj, a)
+                finally:
+                    c.asked = before
                 if not what:
                     continue
                 c.shown[key], new = what, True
