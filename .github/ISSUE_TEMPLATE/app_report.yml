@@ -1,0 +1,52 @@
+name: I tried a Mac app
+description: It works, it half works, or it does not open. All three help.
+title: "[App] "
+labels: ["app report"]
+body:
+  - type: input
+    id: app
+    attributes:
+      label: App and version
+      placeholder: Hex Fiend 2.18
+    validations:
+      required: true
+  - type: input
+    id: source
+    attributes:
+      label: Where to get it
+      description: The maker's page, or its name for `maclayer run cask:...`. Please do not attach the app.
+      placeholder: "cask:hex-fiend"
+    validations:
+      required: true
+  - type: dropdown
+    id: result
+    attributes:
+      label: How did it go?
+      options:
+        - It works
+        - It opens, but something is wrong
+        - It opens, and then crashes or hangs
+        - It does not open
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: What did you do, and what happened?
+      description: Pictures help. Everyone can see them, so please check for names and private things first.
+    validations:
+      required: true
+  - type: textarea
+    id: log
+    attributes:
+      label: What MacLayer wrote
+      description: Run the app in a terminal (`maclayer run ...`) and copy the text. Lines with `missing:` are the most useful. Please take out private things, such as your user name.
+      render: text
+  - type: input
+    id: system
+    attributes:
+      label: Your system and MacLayer's version
+      description: "`maclayer --version` says it"
+      placeholder: Windows 11, MacLayer 1.0.0
+    validations:
+      required: true

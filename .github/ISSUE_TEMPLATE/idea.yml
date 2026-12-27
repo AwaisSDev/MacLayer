@@ -1,0 +1,17 @@
+name: An idea
+description: Something MacLayer should be able to do
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: idea
+    attributes:
+      label: What should be possible, and what would you use it for?
+    validations:
+      required: true
+  - type: checkboxes
+    id: help
+    attributes:
+      label: Would you like to work on it?
+      description: You do not have to. If yes, we help you to get started.
+      options:
+        - label: "Yes, I would like to try"

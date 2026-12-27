@@ -1,0 +1,31 @@
+name: Something else is wrong
+description: With maclayer itself, convert, wrap, port, the installation or the documentation
+labels: ["bug"]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened, and what did you expect?
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: How can we see it, too?
+      description: The commands you ran, one after the other
+    validations:
+      required: true
+  - type: textarea
+    id: log
+    attributes:
+      label: The whole message
+      description: Everyone can see it. Please take out private things, such as your user name.
+      render: text
+  - type: input
+    id: system
+    attributes:
+      label: Your system and MacLayer's version
+      description: "`maclayer --version` says it"
+      placeholder: Windows 11, MacLayer 1.0.0
+    validations:
+      required: true

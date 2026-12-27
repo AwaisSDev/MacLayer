@@ -1,0 +1,8 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Security problem
+    url: https://github.com/AwaisSDev/MacLayer/security/policy
+    about: Please do not report it in public. This says how.
+  - name: I want to contribute
+    url: https://github.com/AwaisSDev/MacLayer/blob/main/CONTRIBUTING.md
+    about: How to start, step by step

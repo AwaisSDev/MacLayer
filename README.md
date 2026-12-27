@@ -4,7 +4,7 @@
 
 > **What to expect.** Many Mac apps open and work, but not every one, and all of them are slower than on a Mac: the processor is emulated.
 > Every change is tested on real Windows: programs for the terminal, test programs for Apple silicon and Intel made with AppKit, Swift,
-> SwiftUI and Metal, and 27 well-known Mac apps, which are downloaded, opened and closed there. **What the apps do beyond that was mostly
+> SwiftUI and Metal, and 28 well-known Mac apps, which are downloaded, opened and closed there. **What the apps do beyond that was mostly
 > tried on Linux** with an off-screen display, and in part under Wine; sound has not been tried on Windows yet. Reports are welcome.
 >
 > MacLayer was called *mactowin* until December 2026.
@@ -309,9 +309,9 @@ every change.
 | v0.1 | Mach-O loader, libSystem, threads, sockets, Objective-C runtime, first AppKit app | ✅ | ✅ |
 | v0.2 | nibs and storyboards, libc++/libc++abi/libunwind, Auto Layout | ✅ | ✅ |
 | v0.3 | Swift runtime, CoreGraphics and CoreText | ✅ | ✅ |
-| v0.4 | ten real, unmodified third-party macOS GUI apps | ✅ now 27 | ✅ opened and closed |
+| v0.4 | ten real, unmodified third-party macOS GUI apps | ✅ now 28 | ✅ opened and closed |
 | v0.5 | Intel (x86-64) binaries: command-line programs, Swift, GUI apps | ✅ | ✅ test programs |
-| v1.0 | Metal, audio, SwiftUI, memory that is given back, more system services | ✅ | ✅ test programs (Metal on Mesa's CPU driver) and 27 real apps; sound: not tried yet |
+| v1.0 | Metal, audio, SwiftUI, memory that is given back, more system services | ✅ | ✅ test programs (Metal on Mesa's CPU driver) and 28 real apps; sound: not tried yet |
 
 Next: apps made with SwiftData and App Intents, functions that are new in macOS 26, a faster start of large apps, web pages with scripts.
 What changed is in the [CHANGELOG](CHANGELOG.md).
@@ -453,18 +453,20 @@ software you're allowed to (your own apps, open-source apps under their license 
 the publisher's permission). The bundled runtimes keep their own licenses (Electron/Chromium,
 Godot (MIT), LÖVE (zlib), Ren'Py (MIT), OpenJDK (GPLv2+CE), Python (PSF)).
 
-## Development
+## Contributing
+
+**Contributors are welcome**, also if this would be your first contribution to any project. You do not need a Mac.
+
+- **Tried an app?** [Tell us how it went](https://github.com/AwaisSDev/MacLayer/issues/new?template=app_report.yml), also if it simply works.
+- **Want to write code?** [CONTRIBUTING.md](CONTRIBUTING.md) goes through it step by step, and has things that make a good start.
 
 ```bash
-git clone https://github.com/AwaisSDev/MacLayer && cd maclayer
-pip install -e ".[dev]" pefile
-pytest                      # fast unit tests (~1 s)
-pytest --e2e                # real conversions; runs the .exe natively on Windows or under Wine on Linux
-make -C maclayer/launcher   # rebuild the launcher stubs (needs mingw-w64)
+git clone https://github.com/AwaisSDev/MacLayer && cd MacLayer
+pip install -e ".[dev,run]" pefile pytest-xdist
+pytest -n auto              # a few minutes; no Mac needed
 ```
 
-See [CONTRIBUTING.md](CONTRIBUTING.md) for adding a framework, and
-[docs/RESEARCH.md](docs/RESEARCH.md) for the research behind the design.
+[docs/SETTINGS.md](docs/SETTINGS.md) has the settings for finding faults, and [docs/RESEARCH.md](docs/RESEARCH.md) the research behind the design.
 
 ## License
 
