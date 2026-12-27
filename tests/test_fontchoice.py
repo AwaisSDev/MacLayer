@@ -73,3 +73,21 @@ def test_faint_letters():
         PilPainter(ImageDraw.Draw(img, "RGBA"), 0, 0).text_on(5, 34, "\u2588\u2588", 30, False, (0.05, 0.05, 0.05, 0.4))
         inked = [img.getpixel((x, 25)) for x in range(8, 24)]
         assert any(all(abs(a - b) <= 2 for a, b in zip(one, expected)) for one in inked), (paper, inked)
+
+
+def test_faint_letters_stand_where_others_do():
+    """At every fraction of a pixel, by their baseline and by their top: the same letters, only fainter."""
+    Image = pytest.importorskip("PIL.Image")
+    from PIL import ImageChops, ImageDraw
+
+    from maclayer.macrun.gui.image import PilPainter
+
+    for size in (9.25, 13.0, 14.5, 22.75):
+        for bold in (False, True):
+            for by in (0.0, 0.25, 0.5, 0.75, 0.99):
+                for name in ("text", "text_on"):
+                    full, faint = (Image.new("RGB", (240, 60), (255, 255, 255)) for _ in range(2))
+                    for img, alpha in ((full, 1.0), (faint, 254 / 255)):
+                        getattr(PilPainter(ImageDraw.Draw(img, "RGBA"), 0, 0), name)(20 + by, 25 + by, "details, fly", size, bold, (0.0, 0.0, 0.0, alpha))
+                    apart = max(high for _low, high in ImageChops.difference(full, faint).getextrema())
+                    assert apart <= 3, (size, bold, by, name, apart)

@@ -296,7 +296,8 @@ class PilPainter(Shapes):
         from PIL import Image, ImageDraw
 
         left, top, right, bottom = self.d.textbbox((x, y), s, font=font, anchor=anchor)
-        box = math.floor(left) - 1, math.floor(top) - 1, math.ceil(right) + 1, math.ceil(bottom) + 1
+        # (with the place itself inside: left of or above a picture Pillow rounds the other way, and the tops of letters are lost)
+        box = math.floor(min(left, x)) - 1, math.floor(min(top, y)) - 1, math.ceil(right) + 1, math.ceil(bottom) + 1
         if box[2] <= 0 or box[3] <= 0 or box[0] >= self.img.width or box[1] >= self.img.height:
             return
         mask = Image.new("L", (box[2] - box[0], box[3] - box[1]), 0)
