@@ -54,6 +54,13 @@ static NSTextField *field(CGFloat y, NSString *text, id delegate) {
     say(@"editor %d is text %d delegate chain %d selected %lu+%lu", editor == [self.one currentEditor],
         [editor isKindOfClass:[NSText class]], [editor nextResponder] == self.one, editor.selectedRange.location,
         editor.selectedRange.length);
+    /* asked for its editor nothing happens; asked for itself it is edited anew, everything selected */
+    editor.selectedRange = NSMakeRange(5, 0);
+    [win makeFirstResponder:editor];
+    say(@"still at %lu+%lu", editor.selectedRange.location, editor.selectedRange.length);
+    BOOL taken = [win makeFirstResponder:self.one];
+    editor = (NSText *)[win firstResponder];
+    say(@"again %d %d selected %lu+%lu", taken, editor == [self.one currentEditor], editor.selectedRange.location, editor.selectedRange.length);
 }
 - (void)controlTextDidBeginEditing:(NSNotification *)n { say(@"begin %@", [[n object] stringValue]); }
 - (void)controlTextDidChange:(NSNotification *)n { say(@"change %@", [[n object] stringValue]); }

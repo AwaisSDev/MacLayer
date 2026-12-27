@@ -858,8 +858,9 @@ def test_gui_text_fields():
     """The field editor, delegates, Return, Tab, the default button, menu shortcuts and bindings."""
     out = gui_test("fields", "keys:Hey you;key:alt+delete;key:tab;key:up;key:return;keys:x;key:tab;keys:new name;"
                              "click:On;key:cmd+i;clickat:60,224;key:return")
-    assert out[:3] == ["bound bound state 1", "editor 1 is text 1 delegate chain 1 selected 0+5", "begin H"]
-    assert out[10:] == ["change Hey ", "end Hey  movement 17", "up in second at 0", "begin history", "change history",
+    assert out[:6] == ["bound bound state 1", "editor 1 is text 1 delegate chain 1 selected 0+5", "still at 5+0", "end first movement 0",
+                       "again 1 1 selected 0+5", "begin H"]
+    assert out[13:] == ["change Hey ", "end Hey  movement 17", "up in second at 0", "begin history", "change history",
                        "end history movement 16", "entered history", "begin x", "change x", "end x movement 17",
                        "about", "ok, model bound 0", "ok, model new name 0"]
 

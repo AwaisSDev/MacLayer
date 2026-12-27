@@ -2474,9 +2474,12 @@ def _window_make_first(R, obj, sel):
         new = old                           # the field editor stands for its field
     if new and new != obj and R.is_kind(new, "NSView") and view(R, new).window != obj:
         new = 0                             # (a view that is not in the window, or no longer: nobody then has the keyboard but the window)
-    if old == new:
+    # a field that is being edited, asked for itself: its editor has the keyboard so far, so that ends, and it begins anew with everything
+    # selected (a search field one comes back to: what is typed next takes the old text's place)
+    again = old == new and s is not None and s.v.obj == new == R.x(2)
+    if old == new and not again:
         return R.ret(1)
-    if old and old != obj and R.responds(old, "resignFirstResponder"):
+    if old and old != obj and not again and R.responds(old, "resignFirstResponder"):
         if not R.send(old, "resignFirstResponder") & 0xFF:
             return R.ret(0)
     if not end_editing(R, obj):             # a field whose class handles resignFirstResponder itself

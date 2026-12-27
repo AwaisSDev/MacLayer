@@ -28,8 +28,10 @@ APPS = {
     "alt-tab": "wait:3000;", "pearcleaner": "wait:4000;", "jordanbaird-ice": "status:;wait:1500;menu:Permissions;wait:3000;", "stats": "wait:3000;",
     "hiddenbar": "wait:3000;", "linearmouse": "wait:3000;", "monitorcontrol": "wait:3000;", "the-unarchiver": "", "latest": "wait:8000;",
     "swiftbar": "answer:{plugins};wait:8000;",              # (asks for its folder of plugins while it starts; ours has one)
-    # (through the five pages of its first start into the launcher, where it reckons)
-    "raycast-1.50": "wait:56000;" + "key:return;wait:7000;" * 5 + "keys:12*7;wait:12000;",
+    # (through the five pages of its first start into the launcher, where it reckons; copies the result, comes back by its global key,
+    # and finds it in its clipboard history)
+    "raycast-1.50": "wait:56000;" + "key:return;wait:7000;" * 5 + "keys:12*7;wait:12000;key:return;wait:8000;hotkey:alt+space;"
+                    "wait:8000;keys:clipboard history;wait:12000;key:return;wait:15000;",
 }
 
 
@@ -49,7 +51,7 @@ echo "A line of its menu"
 # versions the catalogue no longer has: where the maker publishes them, and the file's SHA-256
 SOURCES = {"raycast-1.50": ("https://releases.raycast.com/releases/1.50.0/download?build=arm", "a6fb8f2e097768b74b5ddf9e9f9c127b1fdfa980993a20c0d3b593a2e3fa0534")}
 REAL_TIME = {"alt-tab", "swiftbar", "raycast-1.50"}                      # wait for what others do, also off-screen
-SHOWN = {"swiftbar": "status item title='Pears 42'", "raycast-1.50": "'Eighty-Four'"}     # what has to be there at the end
+SHOWN = {"swiftbar": "status item title='Pears 42'", "raycast-1.50": "'Paste to "}     # what has to be there at the end
 
 
 ANSWERS = {"iterm2": "42", "cmux": "PONG"}              # what is typed there has to put into a file

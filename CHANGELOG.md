@@ -75,6 +75,9 @@
 - Core Image: every filter by a class method of its own (`+gaussianBlurFilter`, `+QRCodeGenerator`).
 - Partly transparent text mixes with what is below it, in pictures and off-screen windows too: hints and second lines are grey there, not black.
 - Dictionary Services say that there is no dictionary.
+- Windows: work for the main thread that never ends while input waits no longer begins within itself, ever deeper, until the program fails.
+- `makeFirstResponder:` with the field that is being edited edits it anew, with everything selected: what one types into a search field one
+  comes back to takes the old text's place.
 - SwiftUI: gradients in shapes with even-odd filling (edges, frames) fill no more than the shape. Views that clip do so at round corners too.
 - On Intel, ten methods of AVFoundation and others that have an `error:` in the end no longer end the program.
 - SwiftUI has `EllipticalGradient`.

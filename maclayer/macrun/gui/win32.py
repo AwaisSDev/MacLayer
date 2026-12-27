@@ -1527,10 +1527,11 @@ class Win32Backend(Backend):
                 break
         # Windows brings timers only when no message waits. A program that always has more for the main thread to do would never see
         # one, nor would its other threads get their turn (threads.schedule_tick): those whose time has come go off here.
+        # (Not the one that brings this here again while input waits: under load it is always due, and each would begin the next within itself.)
         now = time.perf_counter()
         for tid in sorted((t for t, due in self.due.items() if due < now - 0.005), key=lambda t: self.due[t]):
-            if tid in self.due and self.error is None:
-                self._fire(tid)
+            if tid in self.due and self.error is None and self.timers.get(tid) != self._run_soon:
+                self._fire(tid, but=self._run_soon)
         self._go_on_soon()
 
     helper: Optional[int] = None
@@ -1553,10 +1554,10 @@ class Win32Backend(Backend):
     timer_call = None
     worked = True
 
-    def _fire(self, tid) -> None:
+    def _fire(self, tid, but=None) -> None:
         # if several are due, the first of them goes first; the one Windows chose stays, and is called again
         now, own = time.perf_counter(), self.due.get(tid, 0.0)
-        first = min(self.due, key=lambda t: self.due[t], default=tid)
+        first = min((t for t in self.due if but is None or self.timers.get(t) != but), key=lambda t: self.due[t], default=tid)
         if first != tid and self.due[first] < min(own, now):
             tid = first
         fn = self.timers.pop(tid, None)
