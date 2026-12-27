@@ -333,6 +333,17 @@ struct Hosted: View {
   }
 }
 
+/// Gradients that are as wide and as high as what they fill.
+struct Ellipses: View {
+  var body: some View {
+    VStack(spacing: 0) {
+      EllipticalGradient(colors: [.white, .black]).frame(width: 300, height: 100)
+      Rectangle().fill(.ellipticalGradient(stops: [.init(color: .black, location: 0.5), .init(color: .white, location: 0.5)], center: .leading, endRadiusFraction: 1))
+        .frame(width: 300, height: 100)
+    }
+  }
+}
+
 @main
 struct GalleryApp: App {
   var body: some Scene {
@@ -350,6 +361,7 @@ struct GalleryApp: App {
       case "masks": Masks()
       case "hosted": Hosted()
       case "shapes": Shapes()
+      case "ellipses": Ellipses()
       case "styles": Styles()
       default: Controls()
       }

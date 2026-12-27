@@ -3093,6 +3093,50 @@ extern void CGEventPost(unsigned tap, void *event);
 }
 @end
 
+// ---------------------------------------------------------------- tops: a cell of its own in a field, whose coordinates begin at the top
+@interface NSViewController (Loaded)
+@property (readonly, getter=isViewLoaded) BOOL viewLoaded;
+@end
+@interface NSView (Flipped)
+- (BOOL)isFlipped;
+- (void)setBezeled:(BOOL)f;
+- (void)setBordered:(BOOL)f;
+@end
+@interface Early : NSViewController @end
+@implementation Early
+- (void)loadView {                                                      /* (what is made there asks, not to begin again) */
+    say(@"loaded while it is made: %d", self.isViewLoaded);
+    self.view = [[NSView alloc] initWithFrame:NSMakeRect(0, 0, 10, 10)];
+    say(@"with a view: %d", self.isViewLoaded);
+}
+@end
+@interface TopCell : NSTextFieldCell @end
+@implementation TopCell
+- (void)drawInteriorWithFrame:(NSRect)r inView:(NSView *)v {
+    [[NSColor colorWithCalibratedRed:1 green:0 blue:0 alpha:1] set];
+    NSRectFill(NSMakeRect(0, 0, r.size.width, 6));
+}
+@end
+@interface TopField : NSTextField @end
+@implementation TopField
++ (Class)cellClass { return [TopCell class]; }
+@end
+@interface Tops : NSObject @end
+@implementation Tops { Early *early; }
+- (void)start {
+    early = [Early new];
+    [early view];
+    TopField *f = [[TopField alloc] initWithFrame:NSMakeRect(20, 100, 200, 40)];
+    [root addSubview:f];
+    NSTextField *plain = [[NSTextField alloc] initWithFrame:NSMakeRect(20, 40, 200, 30)];
+    plain.stringValue = @"HHHHHHHH";
+    [plain setBezeled:NO];
+    [plain setBordered:NO];
+    [root addSubview:plain];
+    say(@"from the top: %d %d %d", f.isFlipped, [NSButton new].isFlipped, [NSView new].isFlipped);
+}
+@end
+
 int main(int argc, const char **argv) {
     NSApplication *app = [NSApplication sharedApplication];
     char name[32] = {0};

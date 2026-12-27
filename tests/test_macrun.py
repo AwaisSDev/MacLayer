@@ -1433,6 +1433,22 @@ def test_gui_pages():
 
 
 @pytest.mark.skipif(not HAVE_PIL, reason="needs Pillow")
+def test_gui_tops(tmp_path):
+    """Fields and buttons have their coordinates from the top, also for a cell that draws itself; the text of a field without a frame
+    begins there; and a controller has no loaded view while it is making it."""
+    from PIL import Image
+
+    lines = gui_test("tops", "wait:100", shot=tmp_path / "tops.png")
+    assert lines == ["loaded while it is made: 0", "with a view: 1", "from the top: 1 1 0"]
+    img = Image.open(tmp_path / "tops.png").convert("RGB")
+    red = [y for y in range(img.height) if img.getpixel((120, y))[0] > 200 > 100 > img.getpixel((120, y))[1]]
+    top = img.height - 140
+    assert red and top <= red[0] <= top + 1 and red[-1] <= top + 6
+    dark = [y for y in range(img.height - 70, img.height - 40) if min(img.getpixel((x, y))[0] for x in range(24, 60)) < 100]
+    assert dark and dark[0] < img.height - 70 + 7                                          # (not in the middle of its 30 points)
+
+
+@pytest.mark.skipif(not HAVE_PIL, reason="needs Pillow")
 def test_gui_file_panels(tmp_path):
     """NSOpenPanel and NSSavePanel: cancelled, several files, the extension added, and as a sheet."""
     a, b, notes = tmp_path / "a.txt", tmp_path / "b.png", tmp_path / "notes"
@@ -1747,6 +1763,37 @@ def test_swiftui_drawing(tmp_path):
     assert (0, 122, 255) in colors and (52, 199, 89) in colors                                       # the line, the diamond
     (texts,), _picture = gallery("drawing", "texts", tmp_path)
     assert "Bold italic code link" in texts and "scaled" in texts
+
+
+@needs_unicorn
+def test_swiftui_elliptical_gradients(tmp_path):
+    from PIL import Image
+
+    _texts, picture = gallery("ellipses", "texts", tmp_path)
+    img = Image.open(picture).convert("L")
+    top = img.height - 200
+    assert img.getpixel((150, top + 50)) > 245 and img.getpixel((3, top + 3)) < 5
+    across, down = img.getpixel((75, top + 50)), img.getpixel((150, top + 25))                       # half of the way, both
+    assert 100 < across < 200 and abs(across - down) < 8
+    assert [img.getpixel(p) for p in ((140, top + 150), (160, top + 150), (3, top + 105), (3, top + 197))] == [0, 255, 0, 0]
+
+
+def test_collector_sees_what_python_stops_tracking(monkeypatch):
+    """Python's own collector may run at any time, and no longer tracks a dictionary of numbers then (cmux lost a window's name so)."""
+    import gc
+    from types import SimpleNamespace
+
+    from maclayer.macrun import garbage
+
+    def tracked():
+        for _ in range(4 if gc.isenabled() else 0):         # (what is inside first)
+            gc.collect()
+        return gc.get_objects()
+    monkeypatch.setattr(garbage, "gc", SimpleNamespace(**{**{k: getattr(gc, k) for k in dir(gc)}, "get_objects": tracked}))
+    state = {("props", 5): {"identifier": (int("20" + "18f0", 16), 0.5, (7, int("3")))}}
+    R = SimpleNamespace(state=state, held=set(), m=SimpleNamespace(images=[]))
+    found = garbage.Collector(R)._python(set(), set(), set(), (), 0x100000, 0x300000)
+    assert "0x2018f0" in map(hex, found) and gc.isenabled()
 
 
 @needs_unicorn

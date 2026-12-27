@@ -747,9 +747,23 @@ def with_part(kind: str, value, path: List[str], new) -> object:
     return tuple(new if i == at else v for i, v in enumerate(value))
 
 
+def named_part(R: Runtime, st: Layer, path: List[str]) -> Optional[int]:
+    """What a layer calls by its name: sublayers.NAME, filters.NAME, backgroundFilters.NAME. None: the path is no such."""
+    if len(path) < 2 or path[0] not in ("sublayers", "filters", "backgroundFilters") or path[1].startswith("@"):
+        return None
+    for part in st.sublayers if path[0] == "sublayers" else _list(R, st[path[0]]):
+        name = R.send(part, "name") if R.responds(part, "name") else 0
+        if name and py_str(R, name) == path[1]:
+            return part
+    return 0
+
+
 @method("CALayer", "valueForKeyPath:", "valueForKey:")
 def _layer_value(R, obj, sel):
     st, path = layer(R, obj), py_str(R, R.x(2)).split(".")
+    part = named_part(R, st, path)
+    if part is not None:
+        return R.ret(R.send(part, "valueForKeyPath:", new_string(R, ".".join(path[2:]))) if part and path[2:] else part)
     if path[0] == "frame":
         return R.ret(boxed(R, *part_of("r", frame(st), path[1:])))
     if path[0] in st.table:
@@ -759,9 +773,6 @@ def _layer_value(R, obj, sel):
     if path[0] in st.extra:
         value = st.extra[path[0]]
         return R.ret(R.send(value, "valueForKeyPath:", new_string(R, ".".join(path[1:]))) if value and path[1:] else value)
-    if path[0] == "sublayers" and len(path) > 1 and path[1] not in ("@count",):       # sublayers.name.property
-        child = next((c for c in st.sublayers if layer(R, c)["name"] and py_str(R, layer(R, c)["name"]) == path[1]), 0)
-        return R.ret(R.send(child, "valueForKeyPath:", new_string(R, ".".join(path[2:]))) if child and path[2:] else child)
     if not R.responds(obj, path[0]):
         return R.ret(0)                                    # a layer takes any key; nothing was set
     R.ret(R.send(obj, sel, R.x(2), cls=R.host("NSObject")))
@@ -770,6 +781,12 @@ def _layer_value(R, obj, sel):
 @method("CALayer", "setValue:forKeyPath:", "setValue:forKey:")
 def _layer_set_value(R, obj, sel):
     st, value, path = layer(R, obj), R.x(2), py_str(R, R.x(3)).split(".")
+    part = named_part(R, st, path) if len(path) > 2 else None
+    if part is not None:
+        if part:
+            R.send(part, "setValue:forKeyPath:", value, new_string(R, ".".join(path[2:])))
+            touched(R, st)
+        return
     if path[0] in st.table or path[0] == "frame":
         kind, old = ("r", frame(st)) if path[0] == "frame" else (st.table[path[0]][0], st[path[0]])
         want = part_of(kind, old, path[1:])[0] if path[1:] else kind
@@ -780,11 +797,6 @@ def _layer_set_value(R, obj, sel):
         return put_frame(R, st, new) if path[0] == "frame" else put(R, st, path[0], new)
     if len(path) == 1 and not R.responds(obj, "set" + path[0][:1].upper() + path[0][1:] + ":"):
         st.extra[path[0]] = value
-        return
-    if len(path) > 1 and path[0] == "sublayers":
-        for c in st.sublayers:
-            if layer(R, c)["name"] and py_str(R, layer(R, c)["name"]) == path[1]:
-                R.send(c, "setValue:forKeyPath:", value, new_string(R, ".".join(path[2:])))
         return
     R.send(obj, sel, value, R.x(3), cls=R.host("NSObject"))
 

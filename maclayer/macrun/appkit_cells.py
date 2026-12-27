@@ -427,6 +427,18 @@ def _cell_track(R, obj, sel):
 
 # ======================================================================= drawing
 
+def own_cell_class(R: Runtime, control: int) -> bool:
+    """Whether a control class of the program's says what its cell is (+cellClass)."""
+    c = R.class_of(control)
+    if not c.guest:
+        return False
+    key = (c.addr, "cell class")
+    if key not in R.cache:
+        found = R.lookup(c.meta, "cellClass") if R.is_kind(control, "NSControl") else None
+        R.cache[key] = bool(found and found[0] == "guest")
+    return R.cache[key]
+
+
 def draws_itself(R: Runtime, cell: int) -> bool:
     """Whether a cell class of the program's has drawing of its own."""
     c = R.class_of(cell)
@@ -570,6 +582,10 @@ def _button_cell_title(R, obj, sel):
 def paint_custom_cell(R: Runtime, v, p) -> bool:
     """A control whose cell class draws itself: let it. False: the control looks the usual way."""
     cell: Optional[int] = R.state.get(("cell", v.obj))
+    if not cell and own_cell_class(R, v.obj):
+        from .appkit_controls import cell_of
+
+        cell = cell_of(R, v.obj)
     if not cell or v.custom_draw or not draws_itself(R, cell):
         return False
     R.state[("cell-control", cell)] = v.obj

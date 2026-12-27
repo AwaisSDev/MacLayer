@@ -39,6 +39,13 @@
   a close button alone, and a window may answer `windowShouldClose:` itself.
 - `viewDidAppear` of a view that comes into a window on the screen comes when it has its constraints and its size, not before. A view that is
   not in a window does not get its keyboard. Raycast's forms have the keyboard in their first field now, and Escape leaves them.
+- Memory: the search for objects that nobody has any more could overlook what a window or view was given, when Python tidied up its own
+  memory at that very moment. cmux ended because of it now and then, on Windows most of the time; any program could.
+- SwiftUI has `EllipticalGradient`.
+- Core Animation: filters and layers are found by their names in key paths (`filters.blur.inputRadius`). Raycast's Store opens.
+- The view of a controller counts as loaded once there is one, not while `loadView` is making it. Raycast's Create Snippet opens.
+- Fields, buttons, sliders and segmented controls have their coordinates from the top, the text of a field without a frame begins there,
+  and a control draws with the cell its class names (`cellClass`).
 - SwiftUI: `strokeBorder` with a line width gives what programs for macOS 13 and older were compiled for. Pearcleaner stopped there now and then.
 - The programs of Windows' Start menu are in `/Applications` for the programs that run here: launchers find them, show their icons and start
   them (`MACLAYER_WINDOWS_APPS=0`: they are not).

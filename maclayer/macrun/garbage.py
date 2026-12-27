@@ -193,8 +193,20 @@ class Collector:
             if type(part) in self.own_types and id(part) not in ids:
                 self._inside(part, ids)
 
-    def _python(self, candidates: set, held: set, before: set, own: tuple, lo: int, hi: int) -> List[int]:
-        """The addresses that Python has; and in self.about what Runtime.state says of these objects, by object."""
+    def _python(self, *what) -> List[int]:
+        """The addresses that Python has; and in self.about what Runtime.state says of these objects, by object.
+
+        Python's own collector must not run meanwhile: it stops tracking dictionaries and tuples with nothing but numbers in them, and
+        one that was tracked when it was passed over here would be missing among all that is tracked."""
+        was = gc.isenabled()
+        gc.disable()
+        try:
+            return self._python_has(*what)
+        finally:
+            if was:
+                gc.enable()
+
+    def _python_has(self, candidates: set, held: set, before: set, own: tuple, lo: int, hi: int) -> List[int]:
         state = self.R.state
         self.about: Dict[int, list] = {}
         self.pairs: List[tuple] = []                       # the state's keys that name such an object among others

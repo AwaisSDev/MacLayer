@@ -128,6 +128,20 @@ PATCHES = {                                               # file: (what is writt
         "                targets.add(item.id.allExplicitIDs, elementInputs)\n            }\n            mutateLayoutMap(")],
     "NavigationPath.swift": [("    private struct Entry {", "    struct Entry {"), ("    private var entries:", "    var entries:")],
     "Slider.swift": [("label.accessibilityLabel()", "label"), ("_minimumValueLabel.accessibilityLabel()", "_minimumValueLabel"), ("_maximumValueLabel.accessibilityLabel()", "_maximumValueLabel")],
+    "ResolvedGradient.swift": [("        case radial\n", "        case radial\n        case elliptical            // (the radii are parts of the width and the height)\n")],
+    "GradientPaint.swift": [("        case .radial where !(geometry.endRadius > geometry.startRadius): return false\n        case .linear, .radial, .angular: break\n",
+                             "        case .radial where !(geometry.endRadius > geometry.startRadius), .elliptical where !(geometry.endRadius > geometry.startRadius): return false\n"
+                             "        case .linear, .radial, .elliptical, .angular: break\n"),
+                            ("        case let .angular(start, end):\n            drawAngular(", """        case .elliptical:
+            guard bounds.width > 0, bounds.height > 0 else { return false }
+            context.translateBy(x: geometry.start.x, y: geometry.start.y)
+            context.scaleBy(x: bounds.width, y: bounds.height)
+            context.drawRadialGradient(
+                cgGradient, startCenter: .zero, startRadius: geometry.startRadius,
+                endCenter: .zero, endRadius: geometry.endRadius, options: options
+            )
+        case let .angular(start, end):
+            drawAngular(""")],
     # (the types that programs were compiled with: the calls inside chose the newer functions of the same name, which give another)
     "InsettableShape.swift": [
         ("        strokeBorder(\n            content,\n            style: StrokeStyle(lineWidth: lineWidth),\n            antialiased: antialiased\n        )\n",

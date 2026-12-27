@@ -280,6 +280,12 @@ def in_table(R, v) -> bool:
     return False
 
 
+def room_above(h: float, lh: float, bezeled: bool) -> float:
+    """Where the line of a field begins: in the middle of the usual sizes with a frame, else at the top, as on a Mac."""
+    middle = max(0.0, (h - lh) / 2)
+    return middle if bezeled and h <= 30 else min(middle, 3.0 if bezeled else 0.0)
+
+
 def field(b, p, rect, text: str, placeholder: str, font: Font, color=TEXT, align=0, background=PAPER,
           bezeled=True, selection=None, ellipsis=False, lead=0.0) -> None:
     """selection: (start, end) of a field being edited, or None; lead: room at its beginning, for a magnifying glass."""
@@ -293,15 +299,18 @@ def field(b, p, rect, text: str, placeholder: str, font: Font, color=TEXT, align
         p.oval((cx - 4, cy - 4, 8, 8), DIMMED, False, 1.4)
         p.polyline([(cx + 3, cy + 3), (cx + 6.5, cy + 6.5)], DIMMED, 1.6, False)
         x, w = x + lead, max(0.0, w - lead)
+    lh = line_height(font)
+    many = h > 2.2 * lh
+    if not many:
+        above = room_above(h, lh, bezeled)
+        y, h = y + above, h - above
     inner = (x + 4, y, max(0.0, w - 8), h)
     if selection:
         a, z = (b.text_width(text[:i], font) for i in selection)
-        lh = line_height(font)
         inner = (x + 4 - max(0.0, z - (w - 9)), y, max(0.0, w - 8), h)      # the end being edited stays in view
-        p.fill_rect((inner[0] + a, y if h > 2.2 * lh else y + (h - lh) / 2, max(1.0, z - a), lh), SELECTION if z > a else TEXT)
+        p.fill_rect((inner[0] + a, y, max(1.0, z - a), lh), SELECTION if z > a else TEXT)
     if text or placeholder:
-        many = h > 2.2 * line_height(font)
-        text_in(b, p, inner, text or placeholder, font, color if text else DIMMED, align, wraps=many, middle=not many,
+        text_in(b, p, inner, text or placeholder, font, color if text else DIMMED, align, wraps=many, middle=False,
                 ellipsis=ellipsis and not many)
 
 

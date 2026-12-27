@@ -9,6 +9,13 @@ typedef struct { double a, b, c, d, tx, ty; } Transform;
 + (id)filterWithName:(NSString *)n;
 + (id)filterWithName:(NSString *)n keysAndValues:(id)k, ...;
 + (id)contextWithOptions:(id)o;
++ (id)layer;
++ (id)arrayWithObject:(id)o;
+- (void)setName:(NSString *)n;
+- (NSString *)name;
+- (id)valueForKeyPath:(NSString *)k;
+- (void)setValue:(id)v forKeyPath:(NSString *)k;
+- (double)doubleValue;
 + (id)vectorWithX:(double)x Y:(double)y Z:(double)z W:(double)w;
 + (NSNumber *)numberWithDouble:(double)d;
 - (id)imageByCroppingToRect:(Rect)r;
@@ -30,6 +37,7 @@ typedef struct { double a, b, c, d, tx, ty; } Transform;
 @interface CIFilter : NSObject @end
 @interface CIContext : NSObject @end
 @interface CIVector : NSObject @end
+@interface CALayer : NSObject @end
 extern const int kCIFormatRGBA8;
 extern NSString *const kCIInputImageKey, *const kCIInputRadiusKey;
 
@@ -80,4 +88,13 @@ int main(void) { @autoreleasepool {
     printf("code: %g x %g\n", e.w, e.h);
     show("its corner", [qr outputImage], 1, 1); show("its margin", [qr outputImage], 0, 0);
     printf("no such filter: %d\n", [CIFilter filterWithName:@"CINoSuchThing"] == nil);
+    printf("called %s", [[blur name] UTF8String]);
+    [blur setName:@"soft"];
+    printf(", then %s\n", [[blur name] UTF8String]);
+    id layer = [CALayer layer];
+    [layer setValue:[NSArray arrayWithObject:blur] forKey:@"filters"];
+    double before = [[layer valueForKeyPath:@"filters.soft.inputRadius"] doubleValue];
+    [layer setValue:[NSNumber numberWithDouble:7] forKeyPath:@"filters.soft.inputRadius"];
+    printf("by its name in a layer: %g, %g, itself %d, another %d\n", before, [[blur valueForKey:@"inputRadius"] doubleValue],
+           [layer valueForKeyPath:@"filters.soft"] == blur, [layer valueForKeyPath:@"filters.hard.inputRadius"] != nil);
 } return 0; }

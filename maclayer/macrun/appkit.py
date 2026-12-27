@@ -180,6 +180,9 @@ def window(R: Runtime, obj: int) -> WindowState:
 HOST_DRAW: Dict[str, Callable] = {}
 
 
+_FROM_THE_TOP = ("NSButton", "NSTextField", "NSSlider", "NSSegmentedControl", "NSStepper")     # (controls whose own coordinates begin there)
+
+
 def _detect_custom(R: Runtime, v: ViewState) -> None:
     c = R.class_of(v.obj)
     found = R.lookup(c, "drawRect:")
@@ -187,6 +190,8 @@ def _detect_custom(R: Runtime, v: ViewState) -> None:
     flipped = R.lookup(c, "isFlipped")
     if flipped and flipped[0] == "guest":
         v.flipped = bool(R.send(v.obj, "isFlipped") & 0xFF)
+    elif any(R.is_kind(v.obj, name) for name in _FROM_THE_TOP):
+        v.flipped = True
 
 
 def rect_args(R: Runtime, first_d: int = 0) -> Rect:

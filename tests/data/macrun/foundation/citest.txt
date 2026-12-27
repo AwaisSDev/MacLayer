@@ -17,3 +17,5 @@ code: 27 x 27
 its corner (1,1): 0 0 0 255
 its margin (0,0): 255 255 255 255
 no such filter: 1
+called CIGaussianBlur, then soft
+by its name in a layer: 2, 7, itself 1, another 0

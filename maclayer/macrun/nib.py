@@ -1049,7 +1049,7 @@ def _vc_set_view(R, obj, sel):
 
 @method("NSViewController", "isViewLoaded")
 def _vc_loaded(R, obj, sel):
-    R.ret(1 if _vc(R, obj)["loaded"] else 0)
+    R.ret(1 if _vc(R, obj)["view"] else 0)       # (not yet while -loadView makes it: what is made there asks, not to begin again)
 
 
 @method("NSViewController", "viewDidLoad", "viewWillAppear", "viewDidAppear", "viewWillDisappear",

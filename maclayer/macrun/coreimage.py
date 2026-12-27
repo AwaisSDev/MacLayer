@@ -745,11 +745,16 @@ def _filter_defaults(R, obj, sel):
 
 @_new("CIFilter", "name")
 def _filter_name(R, obj, sel):
-    R.ret(new_string(R, R.state[obj]["name"]))
+    R.ret(R.state[obj].get("label") or new_string(R, R.state[obj]["name"]))
 
 
-@_new("CIFilter", "setName:", "setEnabled:")
-def _filter_names_set(R, obj, sel):
+@_new("CIFilter", "setName:")
+def _filter_set_name(R, obj, sel):
+    R.state[obj]["label"] = R.send(R.x(2), "copy") if R.x(2) else 0     # (a layer finds its filters by it)
+
+
+@_new("CIFilter", "setEnabled:")
+def _filter_set_enabled(R, obj, sel):
     pass
 
 

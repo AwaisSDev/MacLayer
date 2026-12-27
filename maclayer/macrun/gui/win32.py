@@ -843,12 +843,14 @@ class Win32Backend(Backend):
             return tuple(int(round(c)) for c in bezel((x, y, vw, vh)))
         if v.kind == "field":                        # (the magnifying glass and the button there are drawn)
             from ..appkit_fields import lead
+            from ..appkit_labels import frame_style
+            from .draw import room_above
 
             # (its frame is drawn, too: Windows' own takes up so much that the words would be cut off in a Mac's low fields)
             x, vw = x + 4 + int(lead(self.R, v)), max(vw - 8 - int(lead(self.R, v)) - int(v.trailing), 1)
             line = _line(_font(*v.font))
             if vh <= 2.2 * line:
-                y, vh = y + max((vh - line) // 2, 1), max(min(line, vh - 2), 1)
+                y, vh = y + max(int(room_above(vh, line, frame_style(self.R, v)[0])), 1), max(min(line, vh - 2), 1)
             else:
                 y, vh = y + 2, vh - 4
         return x, y, vw, vh
