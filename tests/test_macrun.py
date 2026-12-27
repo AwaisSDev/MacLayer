@@ -1740,7 +1740,7 @@ def test_odds_and_ends(tmp_path):
         "numbers: 360 -99,999,999,999,999,999,999.13 123,4567.89 -€1,234.50 $7.00 1.234,50_€ 012.34 kg 0.00123",
         "read: 1234.5 1 0 1 20000000000000000000.01",
         "shapes: 1 2 3 4, 5 6, 2 8, 9 10, 11 14 {CGAffineTransform=dddddd} 4", "lasts: {CMTime=qiIq} 0 17 0, 0", "item: 1 1",
-        "unfinished: Late, then 1 5 Late"]
+        "unfinished: Late, then 1 5 Late", "no dictionary: -1 1"]
 
 
 @needs_unicorn

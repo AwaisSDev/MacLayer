@@ -167,6 +167,9 @@ struct cls { void *isa, *superclass, *cache, *vtable; struct ro *data; };
 extern void *objc_getClass_(const char *) __asm("_objc_getClass");
 extern void *_objc_empty_cache;
 extern const char *class_getName(Class), *object_getClassName(id);
+typedef struct { long at, n; } Span2;
+extern Span2 DCSGetTermRangeInString(void *, id, long);
+extern void *DCSCopyTextDefinition(void *, id, Span2);
 extern Class objc_readClassPair(Class, const void *);
 static struct ro late_ro = { 0, 16, 16, 0, 0, "Late" }, late_meta_ro = { 1, 40, 40, 0, 0, "Late" };
 static struct cls late_meta = { 0, 0, &_objc_empty_cache, 0, &late_meta_ro }, late = { &late_meta, 0, &_objc_empty_cache, 0, &late_ro };
@@ -341,4 +344,6 @@ int main(void) { @autoreleasepool {
     Item *one = [whole new];
     one->dot = 5;
     printf(", then %d %d %s\n", [one isKindOfClass:[Item class]], ((Item *)[one copy])->dot, object_getClassName(one));
+    Span2 term = DCSGetTermRangeInString(0, @"house", 0);
+    printf("no dictionary: %ld %d\n", term.at, DCSCopyTextDefinition(0, @"house", (Span2){ 0, 5 }) == 0);
 } return 0; }

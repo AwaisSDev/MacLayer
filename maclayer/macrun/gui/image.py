@@ -286,8 +286,22 @@ class PilPainter(Shapes):
     def text(self, x, y, s, size, bold, color):
         font = _font(size, bold)
         if fontchoice.plain(s):
-            return self.d.text((self.ox + x, self.oy + y), s, fill=_rgba(color), font=font)
+            return self._write(self.ox + x, self.oy + y, s, color, font, "la")
         self.text_on(x, y + font.getmetrics()[0], s, size, bold, color)
+
+    def _write(self, x, y, s, color, font, anchor):
+        """Letters over what is there. (Pillow alone forgets a colour's opacity, or puts it in the place of the picture's own.)"""
+        if self.img.mode != "RGBA" and _rgba(color)[3] == 255:
+            return self.d.text((x, y), s, fill=_rgba(color), font=font, anchor=anchor)
+        from PIL import Image, ImageDraw
+
+        left, top, right, bottom = self.d.textbbox((x, y), s, font=font, anchor=anchor)
+        box = math.floor(left) - 1, math.floor(top) - 1, math.ceil(right) + 1, math.ceil(bottom) + 1
+        if box[2] <= 0 or box[3] <= 0 or box[0] >= self.img.width or box[1] >= self.img.height:
+            return
+        mask = Image.new("L", (box[2] - box[0], box[3] - box[1]), 0)
+        ImageDraw.Draw(mask).text((x - box[0], y - box[1]), s, fill=255, font=font, anchor=anchor)
+        self._paint(mask, box, color)
 
     def text_on(self, x, baseline, s, size, bold, color):
         """Text standing on a baseline, whatever the font's ascent."""
@@ -301,7 +315,7 @@ class PilPainter(Shapes):
                     x += _length(part, _font(size, bold))
             return
         for part, font in _parts(s, _font(size, bold)):
-            self.d.text((self.ox + x, self.oy + baseline), part, fill=_rgba(color), font=font, anchor="ls")
+            self._write(self.ox + x, self.oy + baseline, part, color, font, "ls")
             x += font.getlength(part)
 
     def image(self, r, width, height, rgba, alpha=1.0):

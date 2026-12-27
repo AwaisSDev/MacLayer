@@ -58,3 +58,18 @@ def test_windows_has_the_signs_of_the_keys():
     assert os.path.basename(_path(font)).lower() == "segoeui.ttf"
     parts = fontchoice.pieces("\u2325\u2318Y", _path(font))
     assert parts[-1] == ("Y", -1) and all(which >= 0 for _p, which in parts[:-1]), parts
+
+
+def test_faint_letters():
+    """Letters that are half there mix with what is below them, and where nothing is they are half there themselves."""
+    Image = pytest.importorskip("PIL.Image")
+    from PIL import ImageDraw
+
+    from maclayer.macrun.gui.image import PilPainter
+
+    for paper, expected in (((255, 255, 255, 255), (158, 158, 158, 255)), ((0, 0, 0, 0), (13, 13, 13, 102)), ((0, 0, 255, 255), (5, 5, 158, 255)),
+                            ((255, 255, 255), (158, 158, 158))):
+        img = Image.new("RGB" if len(paper) == 3 else "RGBA", (120, 40), paper)
+        PilPainter(ImageDraw.Draw(img, "RGBA"), 0, 0).text_on(5, 34, "\u2588\u2588", 30, False, (0.05, 0.05, 0.05, 0.4))
+        inked = [img.getpixel((x, 25)) for x in range(8, 24)]
+        assert any(all(abs(a - b) <= 2 for a, b in zip(one, expected)) for one in inked), (paper, inked)

@@ -73,6 +73,8 @@
 - A window is there for the program only after its view controllers heard `viewWillAppear`: one that shows itself there no longer does so forever.
 - Swift classes with a generic superclass that were looked at before they were complete find the class methods they inherit.
 - Core Image: every filter by a class method of its own (`+gaussianBlurFilter`, `+QRCodeGenerator`).
+- Partly transparent text mixes with what is below it, in pictures and off-screen windows too: hints and second lines are grey there, not black.
+- Dictionary Services say that there is no dictionary.
 - SwiftUI: gradients in shapes with even-odd filling (edges, frames) fill no more than the shape. Views that clip do so at round corners too.
 - On Intel, ten methods of AVFoundation and others that have an `error:` in the end no longer end the program.
 - SwiftUI has `EllipticalGradient`.

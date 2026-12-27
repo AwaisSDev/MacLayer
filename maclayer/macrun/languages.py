@@ -366,3 +366,17 @@ def _cf_language(L):
     offsets = utf16_offsets(text)
     found = guesses(text[_py_index(offsets, L.arg(1)):_py_index(offsets, L.arg(1) + L.arg(2))])
     L.ret(new_string(R, next(iter(found))) if found else 0)
+
+
+# ======================================================================= Dictionary Services
+
+@libc("DCSGetTermRangeInString")
+def _term_range(L):
+    """Which words from a place on a dictionary has something about: none, as there is no dictionary here."""
+    L.ret(-1)                                               # kCFNotFound
+    L.m.set_x(1, 0)
+
+
+@libc("DCSCopyTextDefinition")
+def _text_definition(L):
+    L.ret(0)
