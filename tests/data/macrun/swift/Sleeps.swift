@@ -19,6 +19,7 @@ enum Main {
   static func main() async throws {
     print("sleep", about(try await took { try await Task.sleep(for: .milliseconds(300)) }, 0.3))
     print("sleep ns", about(try await took { try await Task.sleep(nanoseconds: 200_000_000) }, 0.2))
+    print("sleep, more or less", about(try await took { try await Task.sleep(for: .milliseconds(200), tolerance: .milliseconds(20)) }, 0.2))
     print("clock", about(try await took { try await SuspendingClock().sleep(until: .now + .milliseconds(250), tolerance: nil) }, 0.25))
     print("after", about(await took {
       await withCheckedContinuation { c in DispatchQueue.global().asyncAfter(deadline: .now() + 0.25) { c.resume() } }

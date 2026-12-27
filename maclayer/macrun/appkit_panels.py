@@ -252,7 +252,7 @@ def _add_positioned(R, obj, sel):
 
 @_new("NSBundle", "imageForResource:", "pathForImageResource:", "URLForImageResource:", "pathForSoundResource:")
 def _bundle_image(R, obj, sel):
-    from .appkit_extras import _from_file, _new_image, named_image
+    from .appkit_extras import _from_file, _new_image, bundle_image, named_image
     from .foundation_extras import find_resource
 
     name = py_str(R, R.x(2)) if R.x(2) else ""
@@ -264,7 +264,7 @@ def _bundle_image(R, obj, sel):
     path = next((p for p in (find_resource(R, obj, b, e) for b, e in tries) if p), None)
     if sel == "imageForResource:":
         st = _from_file(R, path, name) if path else None
-        return R.ret(_new_image(R, st) if st else named_image(R, name))
+        return R.ret(_new_image(R, st) if st else bundle_image(R, obj, name) or named_image(R, name))
     if not path:
         return R.ret(0)
     guest = guest_path_str(path)

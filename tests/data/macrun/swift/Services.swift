@@ -20,6 +20,8 @@ func files() async throws {
   try FileManager.default.removeItem(at: url)
   let web = URL(string: "https://user@example.com:8080/a%20b/c?q=1#top")!
   print("url", web.path(percentEncoded: false), web.host() ?? "", web.query() ?? "", web.appending(path: "d/e").path(), web.appending(queryItems: [URLQueryItem(name: "x", value: "y")]).query() ?? "")
+  func address(_ text: String, _ encodes: Bool) -> String { URL(string: text, encodingInvalidCharacters: encodes)?.absoluteString ?? "none" }
+  print("invalid", address("https://example.com/a b[1]?q=ü#x#y%", true), address("https://example.com/a b", false), address("https://a b/", true))
 }
 
 func keys() {

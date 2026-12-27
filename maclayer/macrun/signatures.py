@@ -412,12 +412,10 @@ FUNCTIONS = _table(
 
 
 METHODS = _table(
-    ('@@:@@@@@@@',
-     ''
-     'migrateStoreFromURL:type:options:withMappingModel:toDestinationURL:destinationType:destinationOptions:error:_'),
     ('@@:@@@@@@@@',
      ''
-     'depthBlurEffectFilterForImage:disparityImage:portraitEffectsMatte:hairSemanticSegmentation:glassesMatte:gainMap:orientation:options:'),
+     'depthBlurEffectFilterForImage:disparityImage:portraitEffectsMatte:hairSemanticSegmentation:glassesMatte:gainMap:orientation:options: '
+     'migrateStoreFromURL:type:options:withMappingModel:toDestinationURL:destinationType:destinationOptions:error:'),
     ('@@:@@@@@qq@',
      ''
      'initWithSourceFrame:nextFrame:previousFrame:nextOpticalFlow:previousOpticalFlow:motionBlurStrength:submissionMode:destinationFrame:'),
@@ -436,8 +434,8 @@ METHODS = _table(
      'initWithPlayer:templateItem:timeRange: playerLooperWithPlayer:templateItem:timeRange:'),
     ('@@:@@{=qiIqqiIq}q',
      'initWithPlayer:templateItem:timeRange:existingItemsOrdering:'),
-    ('@@:@@{=qiIq}',
-     'insertTimeRanges:ofTracks:atTime:error:_'),
+    ('@@:@@{=qiIq}@',
+     'insertTimeRanges:ofTracks:atTime:error:'),
     ('@@:@@{=qiIq}@Q{=qiIq}{=qiIq}@',
      ''
      'interstitialEventWithPrimaryItem:identifier:time:templateItems:restrictions:resumptionOffset:playoutLimit:userDefinedAttributes:'),
@@ -477,9 +475,9 @@ METHODS = _table(
      'EPSOperationWithView:insideRect:toData:printInfo: EPSOperationWithView:insideRect:toPath:printInfo: '
      'PDFOperationWithView:insideRect:toData:printInfo: PDFOperationWithView:insideRect:toPath:printInfo: '
      'accessibilityElementWithRole:frame:label:parent:'),
-    ('@@:@{={=dd}{=dd}}@{=dd}',
-     'prepareRender:fromRect:toDestination:atPoint:error:_ '
-     'startTaskToRender:fromRect:toDestination:atPoint:error:_'),
+    ('@@:@{={=dd}{=dd}}@{=dd}@',
+     'prepareRender:fromRect:toDestination:atPoint:error: '
+     'startTaskToRender:fromRect:toDestination:atPoint:error:'),
     ('@@:@{={=dd}{=dd}}i@',
      'createCGImage:fromRect:format:colorSpace:'),
     ('@@:@{={=dd}{=dd}}i@B',
@@ -543,18 +541,18 @@ METHODS = _table(
     ('@@:{=qiIqqiIq}',
      'captionSceneChangesInRange: compositionTrackSegmentWithTimeRange: initWithTimeRange: '
      'valueWithCMTimeRange:'),
-    ('@@:{=qiIqqiIq}@{=qiIq}',
-     'insertTimeRange:ofAsset:atTime:error:_ insertTimeRange:ofTrack:atTime:error:_'),
-    ('@@:{=qiIqqiIq}@{=qiIq}B',
-     'insertTimeRange:ofAsset:atTime:copySampleData:error:_ '
-     'insertTimeRange:ofTrack:atTime:copySampleData:error:_'),
+    ('@@:{=qiIqqiIq}@{=qiIq}@',
+     'insertTimeRange:ofAsset:atTime:error: insertTimeRange:ofTrack:atTime:error:'),
+    ('@@:{=qiIqqiIq}@{=qiIq}B@',
+     'insertTimeRange:ofAsset:atTime:copySampleData:error: '
+     'insertTimeRange:ofTrack:atTime:copySampleData:error:'),
     ('@@:{=qiIq}',
      'flushAddedCaptionsIntoGroupsUpToTime: makeSampleCursorWithPresentationTimeStamp: '
      'segmentForTrackTime: valueWithCMTime:'),
     ('@@:{=qiIq}@',
-     'copyCGImageAtTime:actualTime:error:_ copyPixelBufferForItemTime:itemTimeForDisplay:'),
+     'copyPixelBufferForItemTime:itemTimeForDisplay:'),
     ('@@:{=qiIq}@@',
-     'addPeriodicTimeObserverForInterval:queue:usingBlock: '
+     'addPeriodicTimeObserverForInterval:queue:usingBlock: copyCGImageAtTime:actualTime:error: '
      'copyTaggedBufferGroupForHostTime:presentationTimeStamp:activeConfiguration:'),
     ('@@:{=qiIq}f',
      'manualExposureSettingsWithExposureDuration:ISO:'),
@@ -571,11 +569,11 @@ METHODS = _table(
      'initWithFrame:configuration: initWithFrame:device: initWithFrame:pixelFormat: '
      'initWithFrame:textContainer:'),
     ('@@:{={=dd}{=dd}}@@',
-     'applyWithExtent:inputs:arguments:error:_ applyWithExtent:roiCallback:arguments: '
-     'bestRepresentationForRect:context:hints: initWithBounds:forType:withProperties: '
-     'initWithFrame:frameName:groupName:'),
+     'applyWithExtent:roiCallback:arguments: bestRepresentationForRect:context:hints: '
+     'initWithBounds:forType:withProperties: initWithFrame:frameName:groupName:'),
     ('@@:{={=dd}{=dd}}@@@',
-     'applyWithExtent:roiCallback:inputImage:arguments: imageForBounds:attributes:location:textContainer:'),
+     'applyWithExtent:inputs:arguments:error: applyWithExtent:roiCallback:inputImage:arguments: '
+     'imageForBounds:attributes:location:textContainer:'),
     ('@@:{={=dd}{=dd}}@Q',
      'imageForBounds:textContainer:characterIndex:'),
     ('@@:{={=dd}{=dd}}B',

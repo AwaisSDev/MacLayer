@@ -62,6 +62,14 @@ section("decimal") {
     let a = Decimal(string: "0.1")!, b = Decimal(string: "0.2")!
     return "\(a + b) \(a + b == Decimal(string: "0.3")!) \(Decimal(10) / Decimal(4)) \(-a * 3) \(a < b)"
 }
+section("rounded") {
+    func r(_ text: String, _ places: Int, _ mode: NSDecimalNumber.RoundingMode) -> String {
+        var a = Decimal(string: text)!, out = Decimal()
+        NSDecimalRound(&out, &a, places, mode)
+        return "\(out)"
+    }
+    return "\(r("84", 30, .plain)) \(r("2.345678901234567890123456789", 28, .plain)) \(r("2.5", 0, .bankers)) \(r("-2.41", 1, .down)) \(r("1250", -2, .plain))"
+}
 section("date") {
     let d = Date(timeIntervalSince1970: 1_000_000_000)
     return "\(d.timeIntervalSinceReferenceDate) \(d) \(d.addingTimeInterval(60) > d)"

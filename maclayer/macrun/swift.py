@@ -307,6 +307,12 @@ def _darwin_std_streams(L):
     L.ret(L.m.u64(L.data[name]))
 
 
+# --- AppKit: NSImageView.addSymbolEffect(_:options:animated:), for effects that go on and for those that end: symbols stand still here
+@libc("$sSo11NSImageViewC6AppKitE15addSymbolEffect_7options8animatedyx_7Symbols0fG7OptionsVSbtAG08DiscretefG0RzAG010IndefinitefG0RzAG0fG0RzlF")
+def _symbol_effect(L):
+    pass
+
+
 @libc("$s6Darwin10TIOCGWINSZSuvg")
 def _darwin_tiocgwinsz(L):
     L.ret(0x40087468)

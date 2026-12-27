@@ -585,23 +585,51 @@ def _valid_url(text: str) -> bool:
     return bool(text) and not any(c in text for c in ' "<>\\^`{|}') or text.startswith("file:")
 
 
-@classmethod_("NSURL", "URLWithString:")
-def _url_string(R, cls, sel):
+_IN_URLS = frozenset("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-._~:/?@!$&'()*+,;=")
+
+
+def encoded_url(text: str) -> str:
+    """An address whose invalid characters are written as %XX. A host cannot have any: these stay as they are."""
+    host = re.match(r"[A-Za-z][A-Za-z0-9+.-]*://[^/?#]*", text)
+    start = host.end() if host else 0
+    out, anchor = [text[:start]], False
+    for i in range(start, len(text)):
+        c = text[i]
+        if c in _IN_URLS or c == "#" and not anchor or c == "%" and re.match("%[0-9A-Fa-f]{2}", text[i:i + 3]):
+            anchor = anchor or c == "#"
+            out.append(c)
+        else:
+            out.append("".join(f"%{b:02X}" for b in c.encode("utf-8", "replace")))
+    return "".join(out)
+
+
+def _said_url(R: Runtime, sel: str) -> str:
+    """The address a program gives as text; "" if it is not one. Programs made for macOS 14 or later have invalid characters encoded,
+    unless they say otherwise."""
     text = py_str(R, R.x(2)) if R.x(2) else ""
-    R.ret(new_url(R, text) if _valid_url(text) else 0)
+    encodes = R.x(3) & 0xFF if sel.endswith("InvalidCharacters:") else R.m.images[0].built_for[1] >= 0x0E0000
+    if encodes and not text.startswith("file:"):
+        text = encoded_url(text)
+    return text if _valid_url(text) else ""
+
+
+@classmethod_("NSURL", "URLWithString:", "URLWithString:encodingInvalidCharacters:")
+def _url_string(R, cls, sel):
+    text = _said_url(R, sel)
+    R.ret(new_url(R, text) if text else 0)
 
 
 @classmethod_("NSURL", "URLWithString:relativeToURL:")
 def _url_relative(R, cls, sel):
-    text = py_str(R, R.x(2)) if R.x(2) else ""
+    text = _said_url(R, sel)
     base = url_text(R, R.x(3)) if R.x(3) else ""
-    R.ret(new_url(R, urllib.parse.urljoin(base, text) if base else text) if _valid_url(text) else 0)
+    R.ret(new_url(R, urllib.parse.urljoin(base, text) if base else text) if text else 0)
 
 
-@method("NSURL", "initWithString:", "initWithString:relativeToURL:")
+@method("NSURL", "initWithString:", "initWithString:relativeToURL:", "initWithString:encodingInvalidCharacters:")
 def _url_init_string(R, obj, sel):
-    text = py_str(R, R.x(2)) if R.x(2) else ""
-    if not _valid_url(text):
+    text = _said_url(R, sel)
+    if not text:
         return R.ret(0)
     base = url_text(R, R.x(3)) if sel.endswith("ToURL:") and R.x(3) else ""
     R.state[obj] = ("url", urllib.parse.urljoin(base, text) if base else text)
@@ -1409,6 +1437,19 @@ def _fm_fsrep(R, obj, sel):
 def _fm_equal(R, obj, sel):
     a, b = _read_file(R, py_str(R, R.x(2))), _read_file(R, py_str(R, R.x(3)))
     R.ret(1 if a is not None and a == b else 0)
+
+
+@method("NSFileManager", "containerURLForSecurityApplicationGroupIdentifier:")
+def _fm_group(R, obj, sel):
+    """The folder that the programs of a group share."""
+    if not R.x(2):
+        return R.ret(0)
+    folder = f"{R.m.env.get('HOME', '/')}/Library/Group Containers/{py_str(R, R.x(2))}"
+    try:
+        os.makedirs(R.m.map_path(folder), exist_ok=True)
+    except OSError:
+        return R.ret(0)
+    R.ret(new_url(R, file_url(folder, True)))
 
 
 @method("NSFileManager", "ubiquityIdentityToken", "URLForUbiquityContainerIdentifier:", "delegate")

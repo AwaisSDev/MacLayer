@@ -322,23 +322,27 @@ def _resources_dirs(R: Runtime) -> List[str]:
     return [res] + _preferred_lprojs(root)
 
 
-def _catalogs(R: Runtime) -> list:
-    cats = R.data_cells.get("asset_catalogs")
+def _catalogs(R: Runtime, bundle: int = 0) -> list:
+    """The compiled asset catalogs of the program, or of another bundle."""
+    from .foundation_extras import _resources
+
+    root = R.state.get(("bundle-dir", bundle)) if bundle else None
+    known = R.data_cells.setdefault("asset_catalogs", {})
+    cats = known.get(root)
     if cats is None:
-        cats = []
+        cats = known[root] = []
         try:
             from .assets_car import AssetCatalog
         except ImportError:
             AssetCatalog = None
         if AssetCatalog is not None:
-            for d in _resources_dirs(R)[:1]:
+            for d in [_resources(root)] if root else _resources_dirs(R)[:1]:
                 p = os.path.join(d, "Assets.car")
                 if os.path.isfile(p):
                     try:
                         cats.append(AssetCatalog(p))
                     except Exception as e:  # noqa: BLE001 - a catalog we cannot read
                         sys.stderr.write(f"[appkit] cannot read {p}: {e}\n")
-        R.data_cells["asset_catalogs"] = cats
     return cats
 
 
@@ -408,6 +412,17 @@ def _system_image(name: str) -> Optional[ImageState]:
 def system_image(R: Runtime, name: str) -> int:
     st = _system_image(name)
     return _new_image(R, st) if st is not None else 0
+
+
+def bundle_image(R: Runtime, bundle: int, name: str) -> int:
+    """The image of a name in a bundle's asset catalog, or 0."""
+    cache = R.data_cells.setdefault("bundle_images", {})
+    key = R.state.get(("bundle-dir", bundle)), name
+    if key not in cache:
+        found = (_from_catalog(cat, name, name) for cat in _catalogs(R, bundle))
+        st = next((st for st in found if st is not None), None)
+        cache[key] = _new_image(R, st) if st is not None else 0
+    return cache[key]
 
 
 def named_image(R: Runtime, name: str) -> int:
@@ -1655,6 +1670,12 @@ def _ws_open_config(R, obj, sel):
         call_block(R, R.x(4), 0, 0)
 
 
+@_new("NSWorkspaceOpenConfiguration", "environment", "arguments")
+def _open_with(R, obj, sel):
+    """What is not set is empty."""
+    R.ret(bag_value(R, obj, sel) or from_python(R, {} if sel == "environment" else []))
+
+
 @_new("NSWorkspace", "activateFileViewerSelectingURLs:")
 def _ws_reveal(R, obj, sel):
     from .foundation_collections import _items
@@ -2101,7 +2122,7 @@ def _color_dynamic(R, cls, sel):
 @_cls_new("NSColor", "colorNamed:", "colorNamed:bundle:")
 def _color_named(R, cls, sel):
     name = py_str(R, R.x(2)) if R.x(2) else ""
-    for cat in _catalogs(R):
+    for cat in _catalogs(R, R.x(3) if sel.endswith("bundle:") else 0):
         try:
             rgba, dark = cat.color(name), cat.color(name, "dark")
         except Exception:  # noqa: BLE001

@@ -129,7 +129,10 @@ PATCHES = {                                               # file: (what is writt
     "NavigationPath.swift": [("    private struct Entry {", "    struct Entry {"), ("    private var entries:", "    var entries:")],
     "Slider.swift": [("label.accessibilityLabel()", "label"), ("_minimumValueLabel.accessibilityLabel()", "_minimumValueLabel"), ("_maximumValueLabel.accessibilityLabel()", "_maximumValueLabel")],
     "ResolvedGradient.swift": [("        case radial\n", "        case radial\n        case elliptical            // (the radii are parts of the width and the height)\n")],
-    "GradientPaint.swift": [("        case .radial where !(geometry.endRadius > geometry.startRadius): return false\n        case .linear, .radial, .angular: break\n",
+    "GradientPaint.swift": [
+        ("size: CGSize, scale: CGFloat) -> CGImage? {", "size: CGSize, scale: CGFloat, style: FillStyle = FillStyle()) -> CGImage? {"),
+        ("bounds: bounds, style: FillStyle()) else { return nil }", "bounds: bounds, style: style) else { return nil }"),
+        ("        case .radial where !(geometry.endRadius > geometry.startRadius): return false\n        case .linear, .radial, .angular: break\n",
                              "        case .radial where !(geometry.endRadius > geometry.startRadius), .elliptical where !(geometry.endRadius > geometry.startRadius): return false\n"
                              "        case .linear, .radial, .elliptical, .angular: break\n"),
                             ("        case let .angular(start, end):\n            drawAngular(", """        case .elliptical:
@@ -163,7 +166,8 @@ PATCHES = {                                               # file: (what is writt
     "SymbolEffect.swift": [("        get { _openSwiftUIUnimplementedFailure() }\n        set { _openSwiftUIUnimplementedFailure() }\n", "        get { [] }\n        set {}\n")],
     "Path.swift": [("        default:\n            _openSwiftUIUnimplementedFailure()\n        }\n    }\n\n    public func offsetBy(",
                     "        default:\n            var path = Path()\n            path.addPath(self, transform: transform)\n            return path\n        }\n    }\n\n    public func offsetBy(")],
-    "ShapeLayer.swift": [("    mutating func visitPaint<P>(_ paint: P) where P: ResolvedPaint {\n        _openSwiftUIUnimplementedFailure()\n    }\n",
+    "ShapeLayer.swift": [("size: self.path.boundingRect.size, scale: contentsScale)", "size: self.path.boundingRect.size, scale: contentsScale, style: style)"),
+                         ("    mutating func visitPaint<P>(_ paint: P) where P: ResolvedPaint {\n        _openSwiftUIUnimplementedFailure()\n    }\n",
                           """    mutating func visitPaint<P>(_ paint: P) where P: ResolvedPaint {
         let color = paint as? Color.Resolved
         var shadow = shadow

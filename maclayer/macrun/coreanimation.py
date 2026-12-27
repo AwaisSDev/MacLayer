@@ -1162,7 +1162,7 @@ def begin_view(R: Runtime, v, p) -> Optional[Layer]:
 def clip_view(R: Runtime, v, st: Layer, rect, p) -> bool:
     """Whether the subviews are cut off at the layer's (round) corners; the painter then clips there."""
     now_ = shown_values(R, st)
-    if not now_["masksToBounds"]:
+    if not now_["masksToBounds"] and not (v.clips and now_["cornerRadius"] > 0):      # (at its box, a view that clips has cut them off)
         return False
     x, y, _w, h = rect
     p.save()

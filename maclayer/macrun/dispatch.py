@@ -362,15 +362,26 @@ def _get_current_queue(L):
     L.ret(current_queue(_R(L)))
 
 
-@libc("dispatch_set_target_queue", "dispatch_set_finalizer_f", "dispatch_set_context", "dispatch_queue_set_width",
+@libc("dispatch_set_target_queue", "dispatch_set_finalizer_f", "dispatch_queue_set_width",
       "dispatch_set_qos_class_floor", "dispatch_workloop_set_autorelease_frequency")
 def _queue_ignore(L):
     pass
 
 
+def context_of(R: Runtime, obj: int) -> int:
+    """What the program attached to a queue, a source, a group...: functions that are called for it get it."""
+    return R.state.get(("dispatch_context", obj), 0)
+
+
+@libc("dispatch_set_context")
+def _set_context(L):
+    if L.arg(0):
+        _R(L).state[("dispatch_context", L.arg(0))] = L.arg(1)
+
+
 @libc("dispatch_get_context")
 def _get_context(L):
-    L.ret(0)
+    L.ret(context_of(_R(L), L.arg(0)))
 
 
 @libc("dispatch_queue_set_specific")
@@ -812,16 +823,12 @@ def _arm(R: Runtime, obj: int, s: Source) -> None:
         if s.cancelled or s.generation != gen or not s.active:
             return
         # the source keeps its handler (a block here is not released after it runs)
-        ctx = s.handler.ctx if s.handler.is_block else _source_context(R, obj)
+        ctx = s.handler.ctx if s.handler.is_block else context_of(R, obj)
         enqueue(R, s.queue, Item(s.handler.fn, ctx))
         if s.interval > 0:
             wait(R, s.interval, fire)
     wait = later if s.queue == main_queue(R) else anywhere
     wait(R, s.start, fire)
-
-
-def _source_context(R: Runtime, obj: int) -> int:
-    return R.state.get(("dispatch_context", obj), 0)
 
 
 @libc("dispatch_resume", "dispatch_activate")
@@ -855,7 +862,8 @@ def _source_cancel(L):
     if s is not None and not s.cancelled:
         s.cancelled = True
         if s.cancel_handler:
-            enqueue(R, s.queue, s.cancel_handler)
+            item = s.cancel_handler
+            enqueue(R, s.queue, item if item.is_block else Item(item.fn, context_of(R, L.arg(0))))
 
 
 @libc("dispatch_source_testcancel")

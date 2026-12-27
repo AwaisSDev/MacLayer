@@ -114,10 +114,10 @@ def watcher(R: Runtime) -> Watcher:
 
 def _deliver(R: Runtime, obj: int, s: Source) -> None:
     """Queue the handler; the source is quiet until it has run."""
-    from .dispatch import _source_context
+    from .dispatch import context_of
 
     s.busy = True
-    ctx = s.handler.ctx if s.handler.is_block else _source_context(R, obj)
+    ctx = s.handler.ctx if s.handler.is_block else context_of(R, obj)
     enqueue(R, s.queue, Item(s.handler.fn, ctx, done=lambda: _delivered(R, obj, s)))
 
 

@@ -99,6 +99,13 @@ def describe(value: Decimal) -> str:
     return text
 
 
+def rounded_to(value: Decimal, places: int, mode: int) -> Decimal:
+    """Rounded to a number of decimal places (negative: tens, hundreds...), if it has more."""
+    if value.is_nan() or places == 32767 or value.as_tuple().exponent >= -places:              # (32767: NSDecimalNoScale)
+        return value
+    return value.quantize(Decimal(1).scaleb(-places), _ROUNDING.get(mode, decimal.ROUND_HALF_UP), decimal.Context(prec=60))
+
+
 # ------------------------------------------------------------------- C functions
 
 def _store_result(L, value: Decimal, mode: int) -> None:
@@ -187,11 +194,7 @@ def _decimal_round(L):
     scale = L.arg(2) & 0xFFFFFFFFFFFFFFFF
     if scale >> 63:
         scale -= 1 << 64
-    if a.is_nan() or scale == 32767:   # NSDecimalNoScale
-        write(L.m, L.arg(0), a)
-        return
-    q = Decimal(1).scaleb(-scale)
-    write(L.m, L.arg(0), a.quantize(q, rounding=_ROUNDING.get(L.arg(3), decimal.ROUND_HALF_UP)))
+    write(L.m, L.arg(0), rounded_to(a, scale, L.arg(3)))
 
 
 @libc("NSDecimalIsNotANumber")

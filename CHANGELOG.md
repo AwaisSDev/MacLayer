@@ -46,7 +46,18 @@
 - Structures by their property's name (`valueForKey:`, key paths, observing): `CMTime`, `CGRect`, ranges, transforms and any other, as
   `NSValue`. Reading an `AVPlayerItem`'s `duration` that way wrote into memory that belonged to others.
 - Network: web sockets (`NWProtocolWebSocket`), as a client and as a server, with subprotocols, headers, pings and close codes.
-- Raycast 1.104, the last version 1, starts.
+- Raycast 1.104, the last version 1, works as well: its film, its welcome tour, and the launcher with search, calculator, Clipboard History,
+  actions and hot key.
+- Films play, with sound: `AVPlayer`, `AVQueuePlayer`, `AVPlayerLooper`, `AVPlayerLayer`, `AVPlayerView`, `AVAssetImageGenerator` for MP4 and
+  QuickTime files on the computer. What decodes them is Windows' Media Foundation, or `ffmpeg` if there is one; without either, time runs and
+  there is no picture. Films from the network are not played yet.
+- Every bundle has the pictures and colours of its own asset catalog (`imageForResource:`, `colorNamed:bundle:`).
+- The glass of macOS 26: `NSGlassEffectView`, `NSGlassEffectContainerView`, `NSBackgroundExtensionView`. What lies behind it is not blurred.
+- `dispatch_set_context` and `dispatch_get_context`: Swift's `Task.sleep` with a tolerance jumped to nowhere without them.
+- Addresses with characters that they cannot have: programs made for macOS 14 or later get them encoded (`URL(string:)`), all when they ask for
+  it. `NSDecimalRound` to 28 places or more no longer ends the program.
+- SwiftUI: gradients in shapes with even-odd filling (edges, frames) fill no more than the shape. Views that clip do so at round corners too.
+- On Intel, ten methods of AVFoundation and others that have an `error:` in the end no longer end the program.
 - SwiftUI has `EllipticalGradient`.
 - Core Animation: filters and layers are found by their names in key paths (`filters.blur.inputRadius`). Raycast's Store opens.
 - The view of a controller counts as loaded once there is one, not while `loadView` is making it. Raycast's Create Snippet opens.

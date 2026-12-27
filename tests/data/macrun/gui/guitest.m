@@ -3137,6 +3137,177 @@ extern void CGEventPost(unsigned tap, void *event);
 }
 @end
 
+// ---------------------------------------------------------------- movie: a recording's facts, its time, its end, its pictures
+typedef struct { long long value; int scale; unsigned flags; long long epoch; } CMTime;
+extern CMTime CMTimeMake(long long, int);
+extern double CMTimeGetSeconds(CMTime);
+extern NSString *const AVPlayerItemDidPlayToEndTimeNotification;
+@interface Asset : NSObject
++ (instancetype)assetWithURL:(id)u;
+- (NSArray *)tracks;
+- (CMTime)duration;
+- (BOOL)isPlayable;
+@end
+@interface Part : NSObject
+- (NSString *)mediaType;
+- (NSSize)naturalSize;
+- (float)nominalFrameRate;
+@end
+@interface Entry : NSObject
++ (instancetype)playerItemWithAsset:(id)a;
+- (NSInteger)status;
+- (id)error;
+@end
+@interface Player : NSObject
++ (instancetype)playerWithPlayerItem:(id)i;
++ (instancetype)queuePlayerWithItems:(id)i;
+- (CMTime)currentTime;
+- (NSInteger)timeControlStatus;
+- (float)rate;
+- (void)play;
+- (void)seekToTime:(CMTime)t;
+- (id)addPeriodicTimeObserverForInterval:(CMTime)i queue:(id)q usingBlock:(void (^)(CMTime))b;
+@end
+@interface NSObject (Movies)
++ (id)playerLayerWithPlayer:(id)p;
++ (id)playerLooperWithPlayer:(id)p templateItem:(id)i;
++ (id)assetImageGeneratorWithAsset:(id)a;
+- (CGImageRef)copyCGImageAtTime:(CMTime)t actualTime:(CMTime *)a error:(id *)e;
+- (void)setPlayer:(id)p;
+- (NSInteger)loopCount;
+- (BOOL)isReadyForDisplay;
+@end
+extern size_t CGImageGetWidth(CGImageRef);
+@interface Movie : NSObject @end
+@implementation Movie { Player *player, *queue; Entry *item; id layer, looper; int ends; }
+- (void)start {
+    Asset *asset = [objc_getClass("AVAsset") assetWithURL:[NSURL fileURLWithPath:@"movie.mp4"]];
+    for (Part *t in [asset tracks]) say(@"track %@ %gx%g %g", [t mediaType], [t naturalSize].width, [t naturalSize].height, (double)[t nominalFrameRate]);
+    CMTime d = [asset duration];
+    say(@"asset %d %.2f", [asset isPlayable], CMTimeGetSeconds(d));
+    id pictures = [objc_getClass("AVAssetImageGenerator") assetImageGeneratorWithAsset:asset];
+    CGImageRef still = [pictures copyCGImageAtTime:CMTimeMake(9, 10) actualTime:0 error:0];
+    if (still) say(@"still %d", (int)CGImageGetWidth(still));
+    item = [objc_getClass("AVPlayerItem") playerItemWithAsset:asset];
+    player = [objc_getClass("AVPlayer") playerWithPlayerItem:item];
+    layer = [objc_getClass("AVPlayerLayer") playerLayerWithPlayer:player];
+    root.wantsLayer = YES;
+    [layer setFrame:NSMakeRect(20, 100, 160, 180)];
+    [root.layer addSublayer:layer];
+    NSView *view = [[objc_getClass("AVPlayerView") alloc] initWithFrame:NSMakeRect(200, 100, 160, 120)];
+    [view setPlayer:player];
+    [root addSubview:view];
+    for (NSString *key in @[@"rate", @"timeControlStatus"]) [player addObserver:self forKeyPath:key options:1 context:0];
+    [item addObserver:self forKeyPath:@"status" options:1 context:0];
+    [NSNotificationCenter.defaultCenter addObserver:self selector:@selector(ended:) name:AVPlayerItemDidPlayToEndTimeNotification object:item];
+    __block int told = 0;
+    [player addPeriodicTimeObserverForInterval:CMTimeMake(1, 4) queue:nil usingBlock:^(CMTime t) { if (told++ < 9) say(@"at %.2f", CMTimeGetSeconds(t)); }];
+    [player play];
+    say(@"before: %d %d", (int)[item status], (int)[player timeControlStatus]);
+
+    Entry *none = [objc_getClass("AVPlayerItem") playerItemWithAsset:[objc_getClass("AVAsset") assetWithURL:[NSURL fileURLWithPath:@"none.mp4"]]];
+    [none addObserver:self forKeyPath:@"status" options:1 context:0];
+    [(Player *)[objc_getClass("AVPlayer") playerWithPlayerItem:none] play];
+    queue = [objc_getClass("AVQueuePlayer") queuePlayerWithItems:@[]];
+    looper = [objc_getClass("AVPlayerLooper") playerLooperWithPlayer:queue templateItem:[objc_getClass("AVPlayerItem") playerItemWithAsset:asset]];
+    [queue play];
+}
+- (void)observeValueForKeyPath:(NSString *)key ofObject:(id)o change:(NSDictionary *)c context:(void *)x {
+    say(@"%@ %@%@", key, c[@"new"], [key isEqualToString:@"status"] && [o error] ? @" with an error" : @"");
+}
+- (void)ended:(NSNotification *)n {
+    say(@"ended %d at %.2f, rate %g", n.object == item, CMTimeGetSeconds([player currentTime]), (double)[player rate]);
+    if (ends++) return;
+    [player seekToTime:CMTimeMake(7, 10)];
+    [player play];
+}
+- (void)about:(id)x { say(@"now %.2f, looped %d, shows %d", CMTimeGetSeconds([player currentTime]), [looper loopCount] >= 2, [layer isReadyForDisplay]); }
+- (void)copy:(id)x { [player seekToTime:CMTimeMake(2, 10)]; }
+- (void)paste:(id)x { [player seekToTime:CMTimeMake(9, 10)]; }
+@end
+
+// ---------------------------------------------------------------- parcels: pictures and colours in the asset catalog of another bundle
+@interface NSBundle : NSObject
++ (NSBundle *)bundleWithPath:(NSString *)p;
+- (NSImage *)imageForResource:(NSString *)n;
+@end
+@interface NSColor (Parcels)
++ (NSColor *)colorNamed:(NSString *)n bundle:(NSBundle *)b;
+- (void)getRed:(CGFloat *)r green:(CGFloat *)g blue:(CGFloat *)b alpha:(CGFloat *)a;
+@end
+@interface NSFileManager (Parcels)
+- (NSURL *)containerURLForSecurityApplicationGroupIdentifier:(NSString *)g;
+@end
+@interface NSObject (Parcels)
++ (id)configuration;
+- (id)environment;
+- (NSArray *)arguments;
+@end
+@interface NSString (Parcels)
+- (BOOL)hasSuffix:(NSString *)s;
+@end
+@interface Parcels : NSObject @end
+@implementation Parcels
+- (void)start {
+    CGFloat x = 20;
+    for (NSString *name in @[@"one", @"two"]) {
+        NSBundle *b = [NSBundle bundleWithPath:[[NSString stringWithUTF8String:getenv("PARCELS")] stringByAppendingPathComponent:[name stringByAppendingString:@".bundle"]]];
+        NSImage *image = [b imageForResource:@"sign"];
+        CGFloat r = -1, g = -1, bl = -1, a = -1;
+        [[NSColor colorNamed:@"tint" bundle:b] getRed:&r green:&g blue:&bl alpha:&a];
+        say(@"%@ %gx%g %g %g %g", name, image.size.width, image.size.height, (double)r, (double)g, (double)bl);
+        NSImageView *v = [[NSImageView alloc] initWithFrame:NSMakeRect(x, 100, 40, 40)];
+        v.image = image;
+        [root addSubview:v];
+        x += 60;
+    }
+    say(@"in the program itself: %d", [NSColor colorNamed:@"tint" bundle:nil] != nil);
+    NSString *shared = [[NSFileManager defaultManager] containerURLForSecurityApplicationGroupIdentifier:@"group.example"].path;
+    say(@"shared: %d %d", [shared hasSuffix:@"/Library/Group Containers/group.example"], [[NSFileManager defaultManager] fileExistsAtPath:shared]);
+    id how = [objc_getClass("NSWorkspaceOpenConfiguration") configuration];
+    say(@"to open with: %d %d", (int)[(NSArray *)[how environment] count], (int)[how arguments].count);
+}
+@end
+
+// ------------------------------------------------------------- panes of glass (macOS 26)
+@interface NSGlassEffectView : NSView
+@property (strong) NSView *contentView;
+@property CGFloat cornerRadius;
+@property (copy) NSColor *tintColor;
+@property NSInteger style;
+@end
+@interface NSWindow (Glass)
+- (void)layoutIfNeeded;
+@end
+static NSString *box(NSRect r) { return [NSString stringWithFormat:@"%g %g %gx%g", r.origin.x, r.origin.y, r.size.width, r.size.height]; }
+@interface Glass : NSObject @end
+@implementation Glass
+- (void)start {
+    Class Pane = NSClassFromString(@"NSGlassEffectView");
+    NSGlassEffectView *pane = [[Pane alloc] initWithFrame:NSMakeRect(20, 150, 120, 60)];     // (its content has the pane's size)
+    pane.cornerRadius = 16;
+    pane.tintColor = [NSColor colorWithSRGBRed:0 green:0.4 blue:1 alpha:1];
+    NSView *b = [[NSView alloc] initWithFrame:NSMakeRect(0, 0, 5, 5)];
+    pane.contentView = b;
+    [root addSubview:pane];
+    NSGlassEffectView *around = [[Pane alloc] init];                                          // (this one that of its content)
+    NSView *inner = [[NSView alloc] init];
+    around.translatesAutoresizingMaskIntoConstraints = NO;
+    around.contentView = inner;
+    [root addSubview:around];
+    [NSLayoutConstraint activateConstraints:@[
+        [inner.widthAnchor constraintEqualToConstant:90], [inner.heightAnchor constraintEqualToConstant:40],
+        [around.leadingAnchor constraintEqualToAnchor:root.leadingAnchor constant:200], [around.topAnchor constraintEqualToAnchor:root.topAnchor constant:30]]];
+    [win layoutIfNeeded];
+    say(@"inside: %@", box(b.frame));
+    say(@"around: %@ %d", box(around.frame), around.contentView == inner);
+    around.contentView = nil;
+    say(@"empty: %d %d", (int)around.subviews.count, inner.superview == nil);
+    say(@"%g %d %d", (double)pane.cornerRadius, (int)pane.style, pane.window == win);
+    [pane setHidden:NO];
+}
+@end
+
 int main(int argc, const char **argv) {
     NSApplication *app = [NSApplication sharedApplication];
     char name[32] = {0};

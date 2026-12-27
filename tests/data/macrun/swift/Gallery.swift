@@ -344,6 +344,31 @@ struct Ellipses: View {
   }
 }
 
+/// An edge made of two outlines that go around the same way: what lies between them is filled by the even-odd rule.
+struct TwoOutlines: Shape {
+  func path(in rect: CGRect) -> Path {
+    var path = Path(roundedRect: rect, cornerRadius: 16)
+    path.addRoundedRect(in: rect.insetBy(dx: 6, dy: 6), cornerSize: CGSize(width: 10, height: 10))
+    return path
+  }
+}
+
+/// Edges painted with a gradient: only the edge, not what is inside it.
+struct Edges: View {
+  let paint = LinearGradient(colors: [.red, .blue], startPoint: .top, endPoint: .bottom)
+  var body: some View {
+    VStack(spacing: 20) {
+      RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(paint, lineWidth: 6).frame(width: 200, height: 60)
+      RoundedRectangle(cornerRadius: 16, style: .continuous).stroke(paint, lineWidth: 6).frame(width: 200, height: 60)
+      RoundedRectangle(cornerRadius: 16).strokeBorder(paint, lineWidth: 6).frame(width: 200, height: 60)
+      Color.yellow.frame(width: 200, height: 60).overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).stroke(paint, lineWidth: 6)).clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+      Capsule().strokeBorder(paint, lineWidth: 6).frame(width: 200, height: 60)
+      TwoOutlines().fill(paint, style: FillStyle(eoFill: true)).frame(width: 200, height: 60)
+    }
+    .frame(width: 300, height: 480).background(Color.white)
+  }
+}
+
 @main
 struct GalleryApp: App {
   var body: some Scene {
@@ -363,6 +388,7 @@ struct GalleryApp: App {
       case "shapes": Shapes()
       case "ellipses": Ellipses()
       case "styles": Styles()
+      case "edges": Edges()
       default: Controls()
       }
     }

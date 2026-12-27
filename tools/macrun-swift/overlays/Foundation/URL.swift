@@ -36,6 +36,13 @@ public struct URL : ReferenceConvertible, Equatable {
         _url = URL._converted(from: inner)
     }
     
+    /// Initialize with string; characters a URL cannot have are encoded as %XX, or the result is nil.
+    @available(macOS 14.0, iOS 17.0, *)
+    public init?(string: __shared String, encodingInvalidCharacters: Bool) {
+        guard !string.isEmpty, let inner = NSURL(string: string, encodingInvalidCharacters: encodingInvalidCharacters) else { return nil }
+        _url = URL._converted(from: inner)
+    }
+
     /// Initialize with string, relative to another URL.
     ///
     /// Returns `nil` if a `URL` cannot be formed with the string (for example, if the string contains characters that are illegal in a URL, or is an empty string).

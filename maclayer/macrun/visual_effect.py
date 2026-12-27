@@ -14,11 +14,11 @@ LIGHT = {0: WINDOW, 1: WINDOW, 3: 0.93, 4: 0.86, 5: 0.96, 6: 0.955, 7: 0.93, 8: 
 DARK = {0: 0.196, 1: 0.196, 12: 0.196, 18: 0.118, 10: 0.22, 21: 0.1, 22: 0.1}
 
 
-def is_effect(R: Runtime, obj: int) -> bool:
+def is_effect(R: Runtime, obj: int) -> str:
     known = R.data_cells.setdefault("effect-views", {})
     cls = R.class_of(obj)
     if cls not in known:
-        known[cls] = R.is_kind(obj, "NSVisualEffectView")
+        known[cls] = "effect" if R.is_kind(obj, "NSVisualEffectView") else "glass" if R.is_kind(obj, "NSGlassEffectView") else ""
     return known[cls]
 
 
@@ -27,6 +27,10 @@ def draw_material(R: Runtime, v, p) -> None:
     from .appkit_extras import bag_value, draw_image, image_rgba
     from .coreanimation import layer_of, shown_values
 
+    if is_effect(R, v.obj) == "glass":
+        from .glass import draw_glass
+
+        return draw_glass(R, v, p)
     material = bag_value(R, v.obj, "material")
     light = LIGHT.get(material)
     w, h = v.frame[2:]

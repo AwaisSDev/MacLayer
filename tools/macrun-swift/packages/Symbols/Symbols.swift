@@ -119,12 +119,21 @@ extension SymbolEffect where Self == RotateSymbolEffect { public static var rota
 extension SymbolEffect where Self == WiggleSymbolEffect { public static var wiggle: Self { return .init() } }
 
 public struct SymbolEffectOptions: Hashable, Sendable {
-  var pace = 1.0, times: Int? = nil, forever = false
+  /// How an effect repeats: without a pause, or a number of times (nil: for ever) with a pause in between.
+  public struct RepeatBehavior: Hashable, Sendable {
+    var times: Int?, pause: Double?, goesOn = false
+    public static var continuous: Self { return .init(goesOn: true) }
+    public static var periodic: Self { return .init() }
+    public static func periodic(_ count: Int? = nil, delay: Double? = nil) -> Self { return .init(times: count, pause: delay) }
+  }
+  var pace = 1.0, times: Int? = nil, forever = false, behavior: RepeatBehavior? = nil
   public static var `default`: Self { return .init() }
   public static var repeating: Self { return Self.default.repeating }
   public static var nonRepeating: Self { return Self.default.nonRepeating }
   public static func speed(_ speed: Double) -> Self { return Self.default.speed(speed) }
   public static func `repeat`(_ count: Int?) -> Self { return Self.default.repeat(count) }
+  public static func `repeat`(_ behavior: RepeatBehavior) -> Self { return Self.default.repeat(behavior) }
+  public func `repeat`(_ behavior: RepeatBehavior) -> Self { var o = self; o.behavior = behavior; return o }
   public var repeating: Self { var o = self; o.forever = true; return o }
   public var nonRepeating: Self { var o = self; (o.forever, o.times) = (false, 1); return o }
   public func speed(_ speed: Double) -> Self { var o = self; o.pace = speed; return o }

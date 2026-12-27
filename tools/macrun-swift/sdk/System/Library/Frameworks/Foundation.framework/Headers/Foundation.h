@@ -529,6 +529,7 @@ __attribute__((swift_bridge("Foundation.URL")))
 @interface NSURL : NSObject <NSCopying, NSSecureCoding>
 - (nullable instancetype)initWithString:(NSString *)URLString;
 - (nullable instancetype)initWithString:(NSString *)URLString relativeToURL:(nullable NSURL *)baseURL NS_DESIGNATED_INITIALIZER;
+- (nullable instancetype)initWithString:(NSString *)URLString encodingInvalidCharacters:(BOOL)encodingInvalidCharacters;
 - (instancetype)initFileURLWithPath:(NSString *)path isDirectory:(BOOL)isDir relativeToURL:(nullable NSURL *)baseURL NS_DESIGNATED_INITIALIZER;
 - (instancetype)initFileURLWithPath:(NSString *)path relativeToURL:(nullable NSURL *)baseURL NS_DESIGNATED_INITIALIZER;
 - (instancetype)initFileURLWithPath:(NSString *)path isDirectory:(BOOL)isDir NS_DESIGNATED_INITIALIZER;

@@ -137,7 +137,9 @@ class Bindings:
             t = re.sub(r"^\s*(///|//!).*$", "", t, flags=re.M)
             for m in re.finditer(r"#\[unsafe\(method\(([\w:]+)\)\)\](.*?)fn \w+(?:<[^(]*>)?\s*\((.*?)\)(?:\s*->\s*([^;{]+?))?\s*(?:where[^;]*)?;", t, re.S):
                 args = [a for a in self.arguments(re.sub(r"&self\s*,?|this: [^,)]+,?", "", m.group(3)))]
-                yield m.group(1), self.encode(m.group(4) or "") + "@:" + "".join(map(self.encode, args))
+                # (the bindings write "error:_" where they turn the last argument, an NSError **, into a Result)
+                sel, last = (m.group(1)[:-1], "@") if m.group(1).endswith(":_") else (m.group(1), "")
+                yield sel, self.encode(m.group(4) or "") + "@:" + "".join(map(self.encode, args)) + last
 
 
 def spelled(short: str) -> str:

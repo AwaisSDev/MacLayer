@@ -431,7 +431,7 @@ def test_swift_foundation_values():
         'file: [1, 2, 3, 4] 4 [1, 2, 3, 4] -1 true',
         'json: {"name":"p\\/q","on":true,"tags":["a","é"],"x":3,"y":2.5} true',
         'json error: typeMismatch Int',
-        'decimal: 0.3 true 2.5 -0.3 true',
+        'decimal: 0.3 true 2.5 -0.3 true', 'rounded: 84 2.345678901234567890123456789 2 -2.5 1300',
         'date: 21692800.0 2001-09-09 01:46:40 +0000 true',
         'error: it broke | 0',
         'sets: true false 3 true',
@@ -1433,6 +1433,73 @@ def test_gui_pages():
 
 
 @pytest.mark.skipif(not HAVE_PIL, reason="needs Pillow")
+def test_gui_movie(tmp_path):
+    """Players: what is in a file, time and its observers, the end, jumps, loops, a file that is not there, and the pictures (if something
+    here decodes them) in a layer and a view."""
+    from PIL import Image
+
+    from maclayer.macrun.recordings import decoder
+
+    sees = decoder() is not None
+    red, blue = tmp_path / "red.png", tmp_path / "blue.png"
+    lines = gui_test("movie", f"wait:6000;key:cmd+i;key:cmd+c;wait:400;shot:{red};key:cmd+v;wait:400", shot=blue, cwd=DATA / "gui")
+    assert lines[:3] == ["track vide 64x48 10", "track soun 0x0 0", "asset 1 1.20"]
+    assert ("still 64" in lines) == sees
+    lines = [line for line in lines if line != "still 64"][3:]
+    heard = [line for line in lines if not line.startswith("at ")]
+    assert heard == ["rate 1.0", "timeControlStatus 1", "before: 0 1", "status 1", "timeControlStatus 2", "status 2 with an error", "rate 0.0",
+                     "timeControlStatus 0", "ended 1 at 1.20, rate 0", "rate 1.0", "timeControlStatus 2", "rate 0.0", "timeControlStatus 0",
+                     "ended 1 at 1.20, rate 0", f"now 1.20, looped 1, shows {int(sees)}"]
+    times = [float(line[3:]) for line in lines if line.startswith("at ")]
+    assert len(times) == 9 and all(abs(t - w) < 0.2 for t, w in zip(times, (0, 0.25, 0.5, 0.75, 1, 1.2, 0.7, 0.7))), times
+    if sees:
+        for shot, color in (red, (255, 0, 0)), (blue, (0, 0, 255)):
+            img = Image.open(shot).convert("RGB")
+            top = img.height - 300                         # (160 x 120 in the middle of the layer's 160 x 180, and in the view)
+            for place, wanted in ((100, 20 + 90), color), ((280, 80 + 60), color), ((100, 20 + 20), None), ((190, 100), None):
+                got = img.getpixel((place[0], top + place[1]))
+                assert (max(abs(a - b) for a, b in zip(got, color)) < 40) == (wanted is not None), (shot.name, place, got)
+
+
+@pytest.mark.skipif(not HAVE_PIL, reason="needs Pillow")
+def test_gui_glass(tmp_path):
+    """A pane of glass (macOS 26) gives its content its size, or takes it from there; it has round corners and a tint."""
+    from PIL import Image
+
+    shot = tmp_path / "shot.png"
+    assert gui_test("glass", "wait:50", shot=shot) == [
+        "inside: 0 0 120x60", "around: 200 230 90x40 1", "empty: 0 1", "16 0 1"]
+    img = Image.open(shot).convert("RGB")
+    bottom = img.height - 150
+    assert img.getpixel((24, bottom - 30)) == (0, 102, 255)
+    assert min(img.getpixel((21, bottom - 2))) > 200                  # (outside the round corner)
+
+
+@pytest.mark.skipif(not HAVE_PIL, reason="needs Pillow")
+def test_gui_parcels(tmp_path):
+    """Each bundle has an asset catalog of its own: the same names mean other pictures and colours there."""
+    from PIL import Image
+
+    from car import catalog
+
+    for name, color in ("one", (200, 40, 0)), ("two", (0, 60, 220)):
+        inside = tmp_path / f"{name}.bundle" / "Contents" / "Resources"
+        inside.mkdir(parents=True)
+        (inside / "Assets.car").write_bytes(catalog({"sign": (20, 20, color)}, {"tint": tuple(c / 255 for c in color)}))
+    shot = tmp_path / "shot.png"
+    env = {"PARCELS": str(tmp_path), "HOME": str(tmp_path), "USERPROFILE": str(tmp_path)}
+    lines = gui_test("parcels", "wait:50", shot=shot, env=env)
+    sizes = [line.split()[:2] for line in lines[:2]]
+    assert sizes == [["one", "20x20"], ["two", "20x20"]]
+    assert [[round(float(n) * 255) for n in line.split()[2:]] for line in lines[:2]] == [[200, 40, 0], [0, 60, 220]]
+    assert lines[2:] == ["in the program itself: 0", "shared: 1 1", "to open with: 0 0"]
+    img = Image.open(shot).convert("RGB")
+    for x, color in (40, (200, 40, 0)), (100, (0, 60, 220)):
+        got = img.getpixel((x, img.height - 120))
+        assert max(abs(a - b) for a, b in zip(got, color)) < 6, got
+
+
+@pytest.mark.skipif(not HAVE_PIL, reason="needs Pillow")
 def test_gui_tops(tmp_path):
     """Fields and buttons have their coordinates from the top, also for a cell that draws itself; the text of a field without a frame
     begins there; and a controller has no loaded view while it is making it."""
@@ -1644,7 +1711,7 @@ def test_event_sources(tmp_path):
     lines = r.stdout.decode().splitlines()
     assert [n.strip() for n in lines] == [
         "read: 3 3 one", "read: 5 5 three", "read: 0 0", "cancelled", "process: 80000000 7 1", "signal: 1", "file: written longer",
-        "file: deleted", "sum: 60", "poll: 0 after its time 1", "poll: 1 1", "descriptor: 1 first with its info",
+        "file: deleted", "sum: 60", "timer: 3 times, then cancelled", "context: 1 1", "poll: 0 after its time 1", "poll: 1 1", "descriptor: 1 first with its info",
         "descriptor: 1 second with its info", "the loop was stopped: 1", "accepted: 1, address of 16 bytes", "data: hello",
         "data: (the end)"]
 
@@ -1768,6 +1835,22 @@ def test_swiftui_drawing(tmp_path):
 
 
 @needs_unicorn
+def test_swiftui_edges(tmp_path):
+    """A shape's edge painted with a gradient leaves its inside free, also when even-odd filling says so; round clips cut the corners."""
+    from PIL import Image
+
+    _texts, picture = gallery("edges", "texts", tmp_path)
+    img = Image.open(picture).convert("RGB")
+    top = img.height - 480 + 10                                       # (six of 60 points, 20 between them, in a page 480 high)
+    for i in range(6):
+        y, inside = top + 80 * i, (255, 204, 0) if i == 3 else (255, 255, 255)
+        assert max(abs(a - b) for a, b in zip(img.getpixel((150, y + 30)), inside)) < 8, i
+        red, blue = img.getpixel((150, y + 1)), img.getpixel((150, y + 58))
+        assert red[0] > 200 > 120 > red[2] and blue[2] > 200 > 120 > blue[0], i
+        assert min(img.getpixel((51, y + 1))) > 235, i                # (outside the round corner)
+
+
+@needs_unicorn
 def test_swiftui_elliptical_gradients(tmp_path):
     from PIL import Image
 
@@ -1804,10 +1887,11 @@ def test_swift_services():
     r = run_mac(DATA / "swift" / "Services")
     assert r.returncode == 0, r.stderr.decode()
     said = r.stdout.decode().splitlines()
-    assert said[:11] == ['lines ["one", "two", "thrée", "last"]', "bytes 1956 19", "url /a b/c example.com q=1 /a%20b/c/d/e q=1&x=y",
+    assert said[:12] == ['lines ["one", "two", "thrée", "last"]', "bytes 1956 19", "url /a b/c example.com q=1 /a%20b/c/d/e q=1&x=y",
+                         "invalid https://example.com/a%20b%5B1%5D?q=%C3%BC#x%23y%25 none none",
                          "keys typed number typed", "order true true", "notes 6", "sealed secret", "marks false", "cookies theme=dark; id=7 0",
                          "guide (0.0, 90.0, 120.0, 10.0) (120.0, 0.0, 180.0, 90.0)", "client preparing"]
-    assert sorted(said[11:]) == sorted(["client ready", "sent true", "client got echo hello", "server sees the end", "client cancelled"])
+    assert sorted(said[12:]) == sorted(["client ready", "sent true", "client got echo hello", "server sees the end", "client cancelled"])
 
 
 @needs_unicorn
@@ -2146,7 +2230,7 @@ def test_clocks_and_centers():
     r = run_mac(DATA / "swift" / "Sleeps")
     assert r.returncode == 0, r.stderr.decode()
     base = "1 1" if os.environ.get("MACLAYER_ARCH") == "x86_64" else "125 3"
-    assert r.stdout.decode().splitlines() == ["sleep right", "sleep ns right", "clock right", "after right", "semaphore true right",
+    assert r.stdout.decode().splitlines() == ["sleep right", "sleep ns right", "sleep, more or less right", "clock right", "after right", "semaphore true right",
                                               f"ticks {base} true", 'mine ["a", "b", "a"] main ["a", "b"]']
 
 

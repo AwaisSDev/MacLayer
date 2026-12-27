@@ -17,6 +17,10 @@ extern double CFAbsoluteTimeGetCurrent(void);
 typedef struct dispatch_source_s *source_t;
 typedef struct dispatch_queue_s *queue_t;
 typedef struct dispatch_semaphore_s *sem_t_;
+extern const struct { long a; } _dispatch_source_type_timer;
+extern void dispatch_source_set_event_handler_f(struct dispatch_source_s *, void (*)(void *)), dispatch_source_set_cancel_handler_f(struct dispatch_source_s *, void (*)(void *));
+extern void dispatch_source_set_timer(struct dispatch_source_s *, unsigned long long, unsigned long long, unsigned long long), dispatch_set_context(void *, void *);
+extern void *dispatch_get_context(void *);
 extern const struct { long a; } _dispatch_source_type_read, _dispatch_source_type_write, _dispatch_source_type_proc, _dispatch_source_type_signal,
     _dispatch_source_type_vnode, _dispatch_source_type_data_add, _dispatch_source_type_data_or;
 extern source_t dispatch_source_create(const void *, unsigned long, unsigned long, queue_t);
@@ -63,6 +67,17 @@ static void socket_event(CFRef s, unsigned long what, CFRef address, const void 
         printf("data: %.*s%s\n", (int)n, CFDataGetBytePtr(data), n ? "" : "(the end)");
         if (!n) CFRunLoopStop(CFRunLoopGetCurrent());
     }
+}
+
+struct timed { int times; struct dispatch_source_s *source; sem_t_ done; };
+static void timer_event(void *x) {
+    struct timed *t = x;
+    if (++t->times == 3) dispatch_source_cancel(t->source);
+}
+static void timer_end(void *x) {
+    struct timed *t = x;
+    printf("timer: %d times, then cancelled\n", t->times);
+    dispatch_semaphore_signal(t->done);
 }
 
 int main(void) {
@@ -141,6 +156,14 @@ int main(void) {
     dispatch_source_merge_data(a, 30);
     dispatch_semaphore_wait(done, ~0ULL);
     printf("sum: %lu\n", sum);
+
+    struct timed timed = { 0, dispatch_source_create(&_dispatch_source_type_timer, 0, 0, q), done };
+    dispatch_set_context(timed.source, &timed);
+    dispatch_source_set_event_handler_f(timed.source, timer_event), dispatch_source_set_cancel_handler_f(timed.source, timer_end);
+    dispatch_source_set_timer(timed.source, dispatch_time(0, 10000000), 10000000, 0);
+    dispatch_resume(timed.source);
+    dispatch_semaphore_wait(done, ~0ULL);
+    printf("context: %d %d\n", dispatch_get_context(timed.source) == &timed, dispatch_get_context(q) == 0);
 
     pipe(p);
     pollfd w[1] = { { p[0], 1, 0 } };
